@@ -1,0 +1,8 @@
+bin/
+obj/
+app/
+dist/
+*.log
+.claude/
+.vs/
+server/appsettings.json

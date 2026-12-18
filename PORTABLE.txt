@@ -1,0 +1,38 @@
+PC Temps - live CPU and GPU temperatures in your browser and on your phone
+==========================================================================
+
+START
+1. Extract the whole folder somewhere you'll keep it.
+2. Run PCTemps.exe and accept the admin prompt (needed to read CPU temperature).
+   The app isn't signed, so Windows may say "Windows protected your PC".
+   Compare the zip's SHA-256 with the one on the release page first:
+       Get-FileHash PCTemps-<version>-win-x64.zip
+   then choose More info > Run anyway.
+3. If the PawnIO driver is missing, PC Temps offers to download and install it. Choose Yes
+   (needs internet once). It's what reads the CPU temperature.
+4. If Windows Firewall asks, allow PRIVATE networks only.
+
+USE
+- The gauge icon near the clock (maybe under the ^ arrow) opens the dashboard.
+- Right-click it for the phone link, test alerts, settings and Exit.
+- Anyone on your local network can open the page; it has no password.
+  Don't expose port 8085 to the internet.
+
+ALERT LIMITS
+Right-click the icon > Open settings file. Changes apply when you save.
+The defaults are for an Intel i5-12400F and a Radeon RX 6700 XT. Look up the maximum
+temperature of YOUR CPU and GPU and adjust Alerts > Cpu / Gpu (Warn, Crit, Max).
+Some GPUs, including many integrated ones, don't report a hotspot. The page then shows
+only the core temperature, and GPU alerts don't run.
+
+PHONE ALERTS (off by default)
+Install the ntfy app, subscribe to the Topic in the settings file, and set
+Alerts > Ntfy > Enabled to true. The topic is random and private to you: don't share it.
+Alerts are sent through the public ntfy.sh service.
+
+REMOVE
+Choose Exit in the icon's menu, then delete the folder. Two small things stay behind:
+the firewall rule, if you allowed one, and the notification name in the registry at
+HKCU\Software\Classes\AppUserModelId\PCTemps.Monitor
+PawnIO is listed separately in Windows' Installed apps. Other tools, such as FanControl,
+may be using it too, so only remove it if nothing else needs it.

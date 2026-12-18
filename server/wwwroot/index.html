@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PC Temps">
+<meta name="application-name" content="PC Temps">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<title>PC Temps</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--card:#141a22;--line:#243041;--muted:#8b98a9;--text:#e5e7eb;
+  --ok:#34d399;--warm:#fbbf24;--hot:#fb923c;--crit:#f87171}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px;
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+button{touch-action:manipulation;font:inherit}
+
+/* header: title + status on row 1, controls on row 2 (phones); one row on wide screens */
+header{display:grid;grid-template-columns:1fr auto;grid-template-areas:"t s" "c c";align-items:center;gap:10px 12px}
+@media (min-width:640px){header{grid-template-columns:auto 1fr auto auto;grid-template-areas:"t . c s"}}
+h1{grid-area:t;font-size:22px;margin:0;font-weight:600}
+.status{grid-area:s;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.controls{grid-area:c;display:flex;gap:8px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--crit);flex:none}
+.dot.live{background:var(--ok)}
+.dot.polling{background:var(--warm)}
+.dot.live.pulse{animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(52,211,153,.6)}50%{box-shadow:0 0 0 7px rgba(52,211,153,0)}}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px;flex:1}
+@media (min-width:640px){.seg{flex:none}}
+.seg button{all:unset;flex:1;text-align:center;cursor:pointer;padding:8px 16px;border-radius:999px;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:#243041;color:var(--text)}
+.seg button:focus-visible,.icon:focus-visible,.btn:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.icon{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--muted);flex:none}
+.icon:hover{color:var(--text)}
+.btn{all:unset;cursor:pointer;font-size:13px;color:var(--muted);padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+.btn:hover{color:var(--text)}
+.btn.primary{background:#243041;color:var(--text)}
+
+.grid{display:grid;grid-template-columns:1fr;gap:16px;align-content:start}
+@media (min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:6px;min-width:0;
+  container-type:inline-size;transition:border-color .6s,box-shadow .6s}
+.card.over{border-color:rgba(248,113,113,.7);box-shadow:0 0 0 1px rgba(248,113,113,.35),0 0 24px rgba(248,113,113,.15)}
+.labelrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.label{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.limit{font-size:12px;color:#5d6a7b;font-variant-numeric:tabular-nums;white-space:nowrap}
+.card.over .limit{color:var(--crit)}
+.sub{font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.extra{font-size:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+.t{transition:color .6s ease}
+[hidden]{display:none!important}
+
+/* ---------- Classic ---------- */
+.big{font-size:clamp(52px,25cqw,120px);font-weight:700;line-height:1;margin:6px 0 4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big .u{font-size:.4em;font-weight:600;margin-left:.15em}
+canvas{width:100%;height:90px;display:block;margin-top:8px}
+.range{--grad:#34d399;position:relative;height:10px;margin:14px 2px 4px;border-radius:999px}
+.range::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--grad);opacity:.25}
+.range .span{position:absolute;top:0;bottom:0;border-radius:999px;background:var(--grad);
+  background-size:var(--bw,100%) 100%;background-position:var(--bx,0) 0;transition:left .4s,width .4s,background-position .4s}
+.range .thr{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--crit);opacity:.9}
+.range .now{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px var(--bg);transition:left .4s}
+.scale{position:relative;height:12px;margin:0 2px;font-size:10px;color:#5d6a7b;font-variant-numeric:tabular-nums}
+.scale span{position:absolute;transform:translateX(-50%)}
+.scale span:first-child{transform:none}
+.scale span:last-child{transform:translateX(-100%)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stat{background:#0f141b;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:5px}
+.stat .k i{font-style:normal;font-size:10px}
+.stat .v{font-size:clamp(16px,6cqw,22px);font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat .w{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:480px){
+  body{gap:12px}
+  .grid{gap:12px}
+  .card{padding:14px;border-radius:14px}
+  canvas{height:64px}
+  .stats{gap:6px}
+  .stat{padding:8px 9px;border-radius:10px}
+}
+
+/* ---------- Gauge ---------- */
+.gcard{align-items:center;text-align:center;padding:16px 14px 18px}
+/* gauge text scales with the dial itself, not the card */
+.gwrap{position:relative;width:100%;max-width:340px;container-type:inline-size}
+/* phones: gauges stacked, each dial sized so both cards fit on one screen */
+@media (max-width:759px){
+  #view-gauge{gap:12px}
+  .gcard{padding:12px 12px 14px;gap:4px}
+  .gwrap{max-width:clamp(180px,calc(((100dvh - 230px) / 2 - 100px) * 1.1),340px)}
+}
+.gwrap svg{width:100%;height:auto;display:block;overflow:visible}
+.gval{position:absolute;left:0;right:0;top:42%;transform:translateY(-50%);font-size:clamp(22px,21cqw,72px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.gval .u{font-size:.38em;font-weight:600;margin-left:.1em}
+.glabel{position:absolute;left:0;right:0;top:63%;font-size:clamp(9px,4.2cqw,13px);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.arc-val{transition:stroke-dasharray .5s ease,stroke .6s ease}
+.arc-rng{transition:stroke-dasharray .5s ease}
+.gmm{display:grid;grid-template-columns:repeat(3,1fr);width:100%;max-width:340px;margin-top:-4px;gap:2px}
+.gmm div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.gmm .k{font-size:clamp(9px,3.6cqw,11px);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gmm .v{font-size:clamp(11px,6.2cqw,20px);font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gcard .sub{font-size:clamp(10px,4cqw,14px);margin-top:4px}
+.gcard .limit{margin-top:2px;font-size:clamp(10px,3.8cqw,12px)}
+
+.alertbar{border-radius:14px;padding:12px 16px;font-size:15px;font-weight:600;display:flex;flex-direction:column;gap:4px;
+  background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.6);color:#fecaca}
+.alertbar.warn{background:rgba(251,146,60,.12);border-color:rgba(251,146,60,.6);color:#fed7aa}
+.alertbar.crit{animation:flash 1.2s infinite}
+@keyframes flash{50%{background:rgba(248,113,113,.3)}}
+.testres{font-size:12px;color:var(--muted);margin:-6px 0 12px;min-height:1em}
+.foot{font-size:12px;color:#5d6a7b;text-align:center;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+
+/* ---------- Settings ---------- */
+dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(360px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog h2{margin:0 0 4px;font-size:18px}
+dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
+.field{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;margin-bottom:14px}
+.field label{font-size:14px}
+.field small{grid-column:1/-1;font-size:12px;color:#5d6a7b}
+.field .in{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.field input{width:84px;font:inherit;font-size:18px;font-variant-numeric:tabular-nums;color:var(--text);background:#0f141b;border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:right}
+.field input:focus{outline:2px solid var(--ok);outline-offset:1px}
+.actions{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>PC Temps</h1>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-view="classic" aria-pressed="true">Classic</button>
+      <button type="button" data-view="gauge" aria-pressed="false">Gauge</button>
+    </div>
+    <button class="icon" id="openSettings" type="button" aria-label="Alert thresholds" title="Alert thresholds">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/><line x1="11.5" y1="9" x2="11.5" y2="17"/></svg>
+    </button>
+  </div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">Disconnected</span><span>&middot;</span><span id="ago">No data</span></div>
+</header>
+
+<div class="alertbar" id="alertbar" role="alert" hidden></div>
+<main class="grid" id="view-classic"></main>
+<main class="grid" id="view-gauge" hidden></main>
+
+<div class="foot"><span>Min / max since <span id="since">—</span></span><button class="btn" id="reset" type="button">Reset</button></div>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2>Alert thresholds</h2>
+    <p>Numbers turn red above these. Saved on this device only; the defaults come from <code>appsettings.json</code> on the PC.</p>
+    <div class="field">
+      <label for="thrCpu">CPU</label>
+      <span class="in"><input id="thrCpu" type="number" inputmode="decimal" min="30" max="115" step="1">°C</span>
+      <small id="thrCpuDef"></small>
+    </div>
+    <div class="field">
+      <label for="thrGpu">GPU hotspot</label>
+      <span class="in"><input id="thrGpu" type="number" inputmode="decimal" min="30" max="115" step="1">°C</span>
+      <small id="thrGpuDef"></small>
+    </div>
+    <p style="margin:4px 0 8px">Alerts (Windows notification + phone push) are set separately in <code>appsettings.json</code> → <code>Alerts</code>.</p>
+    <div class="testres" id="testres"></div>
+    <div class="actions">
+      <button class="btn" id="thrReset" type="button">Use PC defaults</button>
+      <button class="btn" id="testAlert" type="button">Send test alert</button>
+      <button class="btn primary" value="done">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  var MAX = 120, SCALE_LO = 20, SCALE_HI = 100;
+  var $ = function (id) { return document.getElementById(id); };
+  var dot = $('dot'), statusText = $('statusText'), ago = $('ago');
+  var lastData = 0, streamOk = false, es = null, pollTimer = null, since = new Date(), firstAsset = null;
+
+  var DEFS = [
+    { id: 'cpu', label: 'CPU' },
+    { id: 'gpu', label: 'GPU Hotspot', extra: true }
+  ];
+
+  // ---------- thresholds ----------
+  var serverThr = { cpu: 85, gpu: 95 }, localThr = {};
+  try { localThr = JSON.parse(localStorage.getItem('temps.thr') || '{}') || {}; } catch (e) {}
+  function thr(id) { return typeof localThr[id] === 'number' ? localThr[id] : serverThr[id]; }
+
+  // ---------- helpers ----------
+  function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
+  function fmt(x) { return x === null ? '—' : x.toFixed(1) + '°C'; }
+  function colorFor(t, limit) {
+    if (t === null) return '#e5e7eb';
+    if (t > limit) return '#f87171';
+    if (t < 60) return '#34d399';
+    if (t < 80) return '#fbbf24';
+    return '#fb923c';
+  }
+  function pct(t) { return Math.max(0, Math.min(100, (t - SCALE_LO) / (SCALE_HI - SCALE_LO) * 100)); }
+  // zone boundaries (as % of the scale) for a given threshold: [okEnd, warmEnd, hotEnd]
+  function zones(limit) { return [pct(Math.min(60, limit)), pct(Math.min(80, limit)), pct(limit)]; }
+  function gradient(limit) {
+    var z = zones(limit);
+    return 'linear-gradient(90deg,#34d399 0 ' + z[0] + '%,#fbbf24 ' + z[0] + '% ' + z[1] + '%,#fb923c ' + z[1] + '% ' + z[2] + '%,#f87171 ' + z[2] + '%)';
+  }
+  function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+  function agoText(ts) {
+    if (!ts) return '';
+    var s = Math.round((Date.now() - ts) / 1000);
+    if (s < 5) return 'just now';
+    if (s < 60) return s + 's ago';
+    if (s < 3600) return Math.floor(s / 60) + 'm ago';
+    return hhmm(new Date(ts));
+  }
+
+  // ---------- gauge geometry: 240° arc, centre (110,110), r=88 ----------
+  var R = 88, CX = 110, CY = 110, START = 150, SWEEP = 240;
+  function polar(deg, r) { var a = deg * Math.PI / 180; return [CX + r * Math.cos(a), CY + r * Math.sin(a)]; }
+  function arcPath(r) {
+    var a = polar(START, r), b = polar(START + SWEEP, r);
+    return 'M' + a[0].toFixed(2) + ' ' + a[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 1 1 ' + b[0].toFixed(2) + ' ' + b[1].toFixed(2);
+  }
+  function degFor(t) { return START + pct(t) / 100 * SWEEP; }
+  var ARC = arcPath(R), ZARC = arcPath(R + 13);
+  function ticks() {
+    var s = '';
+    for (var t = SCALE_LO; t <= SCALE_HI; t += 10) {
+      var deg = degFor(t), a = polar(deg, R - 16), b = polar(deg, R - 11), l = polar(deg, R - 26);
+      s += '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" stroke="#3a4657" stroke-width="2"/>';
+      if (t % 20 === 0) s += '<text x="' + l[0].toFixed(1) + '" y="' + (l[1] + 3).toFixed(1) + '" fill="#5d6a7b" font-size="9" text-anchor="middle">' + t + '</text>';
+    }
+    return s;
+  }
+  var TICKS = ticks();
+
+  // ---------- build DOM ----------
+  var classicHTML = '', gaugeHTML = '';
+  DEFS.forEach(function (d) {
+    var id = d.id;
+    classicHTML +=
+      '<section class="card" id="' + id + 'Card">' +
+        '<div class="labelrow"><div class="label">' + d.label + '</div><div class="limit" id="' + id + 'Limit"></div></div>' +
+        '<div class="big t" id="' + id + 'Big">—</div>' +
+        '<div class="sub" id="' + id + 'Name">—</div>' +
+        (d.extra ? '<div class="extra" id="' + id + 'Core">Core: —</div>' : '') +
+        '<canvas id="' + id + 'Spark"></canvas>' +
+        '<div class="range" id="' + id + 'Range"><div class="span" id="' + id + 'Span"></div><div class="thr" id="' + id + 'Thr"></div><div class="now" id="' + id + 'Now" hidden></div></div>' +
+        '<div class="scale">' + [SCALE_LO, 60, 80, SCALE_HI].map(function (t) { return '<span style="left:' + pct(t) + '%">' + t + '°</span>'; }).join('') + '</div>' +
+        '<div class="stats">' +
+          '<div class="stat"><span class="k"><i>▼</i>Min</span><span class="v t" id="' + id + 'Min">—</span><span class="w" id="' + id + 'MinAt"></span></div>' +
+          '<div class="stat"><span class="k"><i>≈</i>Avg</span><span class="v t" id="' + id + 'Avg">—</span><span class="w">session</span></div>' +
+          '<div class="stat"><span class="k"><i>▲</i>Max</span><span class="v t" id="' + id + 'Max">—</span><span class="w" id="' + id + 'MaxAt"></span></div>' +
+        '</div>' +
+      '</section>';
+
+    var zp = '';
+    ['#34d399', '#fbbf24', '#fb923c', '#f87171'].forEach(function (c, i) {
+      zp += '<path id="' + id + 'Z' + i + '" d="' + ZARC + '" pathLength="100" fill="none" stroke="' + c + '" stroke-width="3" stroke-dasharray="0 100" opacity=".75"/>';
+    });
+    gaugeHTML +=
+      '<section class="card gcard" id="' + id + 'GCard">' +
+        '<div class="gwrap">' +
+          '<svg viewBox="0 0 220 200" aria-hidden="true">' + zp +
+            '<path d="' + ARC + '" pathLength="100" fill="none" stroke="#1d2530" stroke-width="16" stroke-linecap="round"/>' +
+            '<path class="arc-rng" id="' + id + 'GRng" d="' + ARC + '" pathLength="100" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="16" stroke-dasharray="0 100"/>' +
+            '<path class="arc-val" id="' + id + 'GVal" d="' + ARC + '" pathLength="100" fill="none" stroke="#e5e7eb" stroke-width="16" stroke-linecap="round" stroke-dasharray="0 100"/>' +
+            TICKS +
+            '<line id="' + id + 'GThr" stroke="#f87171" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<g id="' + id + 'GMin" hidden><circle r="4" fill="#0b0f14" stroke="#9fb0c4" stroke-width="2"/></g>' +
+            '<g id="' + id + 'GMax" hidden><circle r="4" fill="#0b0f14" stroke="#ffffff" stroke-width="2"/></g>' +
+          '</svg>' +
+          '<div class="gval t" id="' + id + 'GBig">—</div>' +
+          '<div class="glabel">' + d.label + '</div>' +
+        '</div>' +
+        '<div class="gmm">' +
+          '<div><span class="k">Min</span><span class="v t" id="' + id + 'GMinV">—</span></div>' +
+          (d.extra ? '<div><span class="k">Core</span><span class="v t" id="' + id + 'GCore">—</span></div>'
+                   : '<div><span class="k">Avg</span><span class="v t" id="' + id + 'GAvg">—</span></div>') +
+          '<div><span class="k">Max</span><span class="v t" id="' + id + 'GMaxV">—</span></div>' +
+        '</div>' +
+        '<div class="sub" id="' + id + 'GName">—</div>' +
+        '<div class="limit" id="' + id + 'GLimit"></div>' +
+      '</section>';
+  });
+  $('view-classic').innerHTML = classicHTML;
+  $('view-gauge').innerHTML = gaugeHTML;
+
+  // ---------- state (kept across auto-reloads via sessionStorage) ----------
+  function makeCard(id) {
+    return { id: id, hist: [], lo: null, hi: null, loAt: 0, hiAt: 0, sum: 0, n: 0, value: null, extra: null, name: null };
+  }
+  var cards = { cpu: makeCard('cpu'), gpu: makeCard('gpu') };
+  try {
+    var saved = JSON.parse(sessionStorage.getItem('temps.state') || 'null');
+    sessionStorage.removeItem('temps.state');
+    if (saved && Date.now() - saved.t < 60000) {
+      for (var sk in cards) if (saved.cards[sk]) cards[sk] = saved.cards[sk];
+      since = new Date(saved.since);
+    }
+  } catch (e) {}
+
+  function push(c, v) {
+    c.value = v;
+    if (v === null) return;
+    var now = Date.now();
+    c.hist.push(v);
+    if (c.hist.length > MAX) c.hist.shift();
+    if (c.lo === null || v < c.lo) { c.lo = v; c.loAt = now; }
+    if (c.hi === null || v > c.hi) { c.hi = v; c.hiAt = now; }
+    c.sum += v; c.n++;
+  }
+  function avg(c) { return c.n ? c.sum / c.n : null; }
+
+  function setTemp(el, v, limit) {
+    if (!el) return;
+    el.innerHTML = v === null ? '—' : v.toFixed(1) + '<span class="u">°C</span>';
+    el.style.color = colorFor(v, limit);
+  }
+  function setSmall(el, v, limit) {
+    if (!el) return;
+    el.textContent = fmt(v);
+    el.style.color = colorFor(v, limit);
+  }
+
+  // ---------- classic ----------
+  function renderClassic(c) {
+    var id = c.id, L = thr(id);
+    $(id + 'Card').classList.toggle('over', c.value !== null && c.value > L);
+    $(id + 'Limit').textContent = 'alert > ' + L + '°C';
+    setTemp($(id + 'Big'), c.value, L);
+    $(id + 'Name').textContent = c.name || '—';
+    if ($(id + 'Core')) $(id + 'Core').textContent = 'Core: ' + fmt(c.extra);
+    setSmall($(id + 'Min'), c.lo, L);
+    setSmall($(id + 'Max'), c.hi, L);
+    setSmall($(id + 'Avg'), avg(c), L);
+    $(id + 'MinAt').textContent = agoText(c.loAt);
+    $(id + 'MaxAt').textContent = agoText(c.hiAt);
+    $(id + 'Range').style.setProperty('--grad', gradient(L));
+    $(id + 'Thr').style.left = pct(L) + '%';
+    var span = $(id + 'Span'), now = $(id + 'Now');
+    if (c.lo !== null) {
+      var a = pct(c.lo), b = pct(c.hi), w = Math.max(b - a, 1.2);
+      span.style.left = a + '%';
+      span.style.width = w + '%';
+      // keep the span's gradient aligned with the full track
+      span.style.setProperty('--bw', (100 / w * 100) + '%');
+      span.style.setProperty('--bx', (w >= 100 ? 0 : (a / (100 - w) * 100)) + '%');
+    } else { span.style.width = '0'; }
+    if (c.value !== null) { now.hidden = false; now.style.left = pct(c.value) + '%'; } else now.hidden = true;
+    drawSpark(c, L);
+  }
+
+  function drawSpark(c, L) {
+    var cv = $(c.id + 'Spark'), dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    var bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var a = c.hist;
+    if (a.length < 2) return;
+    var mn = Math.min.apply(null, a), mx = Math.max.apply(null, a);
+    if (mx - mn < 2) { mn -= 1; mx += 1; }
+    var pad = 6, offset = MAX - a.length, color = colorFor(c.value, L);
+    function X(i) { return (offset + i) / (MAX - 1) * w; }
+    function Y(v) { return h - pad - (v - mn) / (mx - mn) * (h - 2 * pad); }
+    ctx.beginPath();
+    for (var i = 0; i < a.length; i++) i ? ctx.lineTo(X(i), Y(a[i])) : ctx.moveTo(X(i), Y(a[i]));
+    ctx.lineTo(X(a.length - 1), h); ctx.lineTo(X(0), h); ctx.closePath();
+    ctx.globalAlpha = 0.15; ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.beginPath();
+    for (var j = 0; j < a.length; j++) j ? ctx.lineTo(X(j), Y(a[j])) : ctx.moveTo(X(j), Y(a[j]));
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+    // dashed threshold line when it is inside the visible range
+    if (L > mn && L < mx) {
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(248,113,113,.7)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, Y(L)); ctx.lineTo(w, Y(L)); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+
+  // ---------- gauge ----------
+  function placeDot(g, t) {
+    if (t === null) { g.setAttribute('hidden', ''); return; }
+    g.removeAttribute('hidden');
+    var p = polar(degFor(t), R);
+    g.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')');
+  }
+  function renderGauge(c) {
+    var id = c.id, v = c.value, L = thr(id);
+    $(id + 'GCard').classList.toggle('over', v !== null && v > L);
+    setTemp($(id + 'GBig'), v, L);
+    $(id + 'GName').textContent = c.name || '—';
+    $(id + 'GLimit').textContent = 'alert > ' + L + '°C';
+    var val = $(id + 'GVal');
+    val.setAttribute('stroke-dasharray', (v === null ? 0 : Math.max(pct(v), 0.5)) + ' 100');
+    val.setAttribute('stroke', colorFor(v, L));
+    val.setAttribute('stroke-opacity', v === null ? '0' : '1');
+    var rng = $(id + 'GRng');
+    if (c.lo !== null) { var a = pct(c.lo), b = pct(c.hi); rng.setAttribute('stroke-dasharray', '0 ' + a + ' ' + Math.max(b - a, 0.5) + ' 100'); }
+    else rng.setAttribute('stroke-dasharray', '0 100');
+    // zone band follows the threshold
+    var z = zones(L), bounds = [0, z[0], z[1], z[2], 100];
+    for (var i = 0; i < 4; i++) $(id + 'Z' + i).setAttribute('stroke-dasharray', '0 ' + bounds[i] + ' ' + (bounds[i + 1] - bounds[i]) + ' 100');
+    var t0 = polar(degFor(L), R - 9), t1 = polar(degFor(L), R + 16), tl = $(id + 'GThr');
+    tl.setAttribute('x1', t0[0].toFixed(1)); tl.setAttribute('y1', t0[1].toFixed(1));
+    tl.setAttribute('x2', t1[0].toFixed(1)); tl.setAttribute('y2', t1[1].toFixed(1));
+    placeDot($(id + 'GMin'), c.lo);
+    placeDot($(id + 'GMax'), c.hi);
+    setSmall($(id + 'GMinV'), c.lo, L);
+    setSmall($(id + 'GMaxV'), c.hi, L);
+    setSmall($(id + 'GAvg'), avg(c), L);
+    setSmall($(id + 'GCore'), c.extra, L);
+  }
+
+  // ---------- view toggle ----------
+  var view = 'classic';
+  try { view = localStorage.getItem('temps.view') || 'classic'; } catch (e) {}
+  var buttons = document.querySelectorAll('.seg button');
+  function setView(v) {
+    view = v === 'gauge' ? 'gauge' : 'classic';
+    $('view-classic').hidden = view !== 'classic';
+    $('view-gauge').hidden = view !== 'gauge';
+    for (var i = 0; i < buttons.length; i++) buttons[i].setAttribute('aria-pressed', String(buttons[i].dataset.view === view));
+    try { localStorage.setItem('temps.view', view); } catch (e) {}
+    renderAll();
+  }
+  for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener('click', function () { setView(this.dataset.view); });
+
+  function renderAll() {
+    $('since').textContent = hhmm(since);
+    for (var k in cards) { if (view === 'classic') renderClassic(cards[k]); else renderGauge(cards[k]); }
+  }
+  window.addEventListener('resize', renderAll);
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(function () { if (view === 'classic') renderAll(); });
+    ro.observe($('cpuSpark')); ro.observe($('gpuSpark'));
+  }
+
+  $('reset').addEventListener('click', function () {
+    for (var k in cards) {
+      var c = cards[k];
+      c.lo = c.hi = c.value; c.loAt = c.hiAt = c.value === null ? 0 : Date.now();
+      c.sum = c.value === null ? 0 : c.value; c.n = c.value === null ? 0 : 1;
+    }
+    since = new Date();
+    renderAll();
+  });
+
+  // ---------- settings dialog ----------
+  var dlg = $('settings'), inCpu = $('thrCpu'), inGpu = $('thrGpu');
+  function fillSettings() {
+    inCpu.value = thr('cpu'); inGpu.value = thr('gpu');
+    $('thrCpuDef').textContent = 'PC default: ' + serverThr.cpu + '°C' + (typeof localThr.cpu === 'number' ? ' (overridden here)' : '');
+    $('thrGpuDef').textContent = 'PC default: ' + serverThr.gpu + '°C' + (typeof localThr.gpu === 'number' ? ' (overridden here)' : '');
+  }
+  function saveLocal() { try { localStorage.setItem('temps.thr', JSON.stringify(localThr)); } catch (e) {} }
+  function onThr(id, input) {
+    var v = parseFloat(input.value);
+    if (!isFinite(v)) return;
+    if (v === serverThr[id]) delete localThr[id]; else localThr[id] = v;
+    saveLocal(); fillSettings(); renderAll();
+  }
+  inCpu.addEventListener('input', function () { onThr('cpu', inCpu); });
+  inGpu.addEventListener('input', function () { onThr('gpu', inGpu); });
+  $('thrReset').addEventListener('click', function () { localThr = {}; saveLocal(); fillSettings(); renderAll(); });
+  $('openSettings').addEventListener('click', function () {
+    fillSettings();
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  });
+
+  $('testAlert').addEventListener('click', function () {
+    var out = $('testres');
+    out.textContent = 'Sending…';
+    fetch('/api/alerts/test', { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        out.textContent = j.error ? j.error : Object.keys(j).map(function (k) { return k + ': ' + j[k]; }).join(' · ');
+      })
+      .catch(function () { out.textContent = 'Failed to reach the server.'; });
+  });
+
+  // ---------- alert banner ----------
+  var ALERT_TEXT = { warn: 'is hot', crit: 'is CRITICAL', noreading: 'has no reading' };
+  var LABELS = { cpu: 'CPU', gpu: 'GPU hotspot' };
+  function renderAlerts(a) {
+    var bar = $('alertbar'), lines = [], worst = '';
+    if (a) for (var k in LABELS) {
+      if (!a[k]) continue;
+      lines.push((a[k] === 'warn' ? '⚠️ ' : a[k] === 'crit' ? '🔥 ' : '❓ ') + LABELS[k] + ' ' + ALERT_TEXT[a[k]]);
+      if (a[k] !== 'warn') worst = 'crit'; else if (!worst) worst = 'warn';
+    }
+    bar.hidden = !lines.length;
+    bar.className = 'alertbar ' + worst;
+    bar.innerHTML = lines.map(function (l) { return '<div>' + l + '</div>'; }).join('');
+  }
+
+  // ---------- data ----------
+  function maybeReload(v) {
+    if (!v) return;
+    if (firstAsset === null) { firstAsset = v; return; }
+    if (v === firstAsset) return;
+    try { sessionStorage.setItem('temps.state', JSON.stringify({ t: Date.now(), since: since.getTime(), cards: cards })); } catch (e) {}
+    location.reload();
+  }
+
+  function update(d) {
+    if (!d) return;
+    lastData = Date.now();
+    maybeReload(d.assetVersion);
+    renderAlerts(d.alerts);
+    if (d.thresholds) {
+      var sc = num(d.thresholds.cpu), sg = num(d.thresholds.gpu);
+      if (sc !== null) serverThr.cpu = sc;
+      if (sg !== null) serverThr.gpu = sg;
+    }
+    var cpu = d.cpu || {}, gpu = d.gpu || {};
+    cards.cpu.name = cpu.name || null;
+    cards.gpu.name = gpu.name || null;
+    cards.gpu.extra = num(gpu.core);
+    push(cards.cpu, num(cpu.temp));
+    push(cards.gpu, num(gpu.hotspot));
+    renderAll();
+  }
+
+  function tick() {
+    var now = Date.now();
+    var stale = !lastData || now - lastData > 5000;
+    var label, cls;
+    if (stale) { label = 'Disconnected'; cls = ''; }
+    else if (streamOk) { label = 'Live'; cls = 'live pulse'; }
+    else { label = 'Polling'; cls = 'polling'; }
+    dot.className = 'dot ' + cls;
+    statusText.textContent = label;
+    ago.textContent = lastData ? Math.floor((now - lastData) / 1000) + 's ago' : 'No data';
+  }
+
+  function poll() {
+    fetch('/api/temps', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(update)
+      .catch(function () {});
+  }
+  function startPolling() { if (pollTimer) return; poll(); pollTimer = setInterval(poll, 2000); }
+  function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+
+  function connect() {
+    if (typeof EventSource === 'undefined') { startPolling(); return; }
+    try { es = new EventSource('/api/stream'); }
+    catch (e) { startPolling(); setTimeout(connect, 10000); return; }
+    es.onopen = function () { streamOk = true; stopPolling(); };
+    es.onmessage = function (e) { try { update(JSON.parse(e.data)); } catch (err) {} };
+    es.onerror = function () {
+      streamOk = false;
+      if (es) es.close();
+      es = null;
+      startPolling();
+      setTimeout(connect, 10000);
+    };
+  }
+
+  setView(view);
+  tick();
+  setInterval(tick, 500);
+  connect();
+})();
+</script>
+</body>
+</html>

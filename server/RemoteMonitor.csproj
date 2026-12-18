@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- Windows TFM gives access to Windows.UI.Notifications for toast alerts -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <!-- No console window when started by the autostart task. Logs still show when run via `dotnet run`,
+         and warnings/errors (including alerts) also go to Windows Event Viewer. -->
+    <OutputType>WinExe</OutputType>
+    <!-- Windows Forms for the tray icon -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Set by package.ps1 for the portable zip -->
+  <PropertyGroup Condition="'$(Portable)' == 'true'">
+    <AssemblyName>PCTemps</AssemblyName>
+    <ApplicationManifest>portable.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- appsettings.json is personal (private ntfy topic): never ship it -->
+    <Content Update="appsettings.json;appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+
+</Project>
