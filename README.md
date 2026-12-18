@@ -1,6 +1,14 @@
-# PC Temps
+<p align="center"><img src="server/wwwroot/icon-192.png" width="96" alt="PC Temps icon"></p>
+
+<h1 align="center">PC Temps</h1>
 
 Live CPU and GPU hotspot temperatures in a web page for your phone or any device on your local network, with Windows and phone alerts. Windows 10/11, 64-bit.
+
+<p align="center">
+  <img src="docs/classic.png" width="49%" alt="Classic view: large CPU and GPU hotspot temperatures with a history line and minimum, average and maximum">
+  <img src="docs/gauge.png" width="49%" alt="Gauge view: a dial for CPU and one for GPU hotspot">
+</p>
+<p align="center"><img src="docs/phone.png" width="260" alt="Gauge view on a phone, with the dials stacked"></p>
 
 ## Download
 
