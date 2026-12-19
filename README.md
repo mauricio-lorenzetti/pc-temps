@@ -23,7 +23,7 @@ The page has no password: anyone on your local network can open it. Don't expose
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [PowerShell 7](https://aka.ms/powershell). NuGet downloads the libraries during the build.
 
 ```powershell
-.\package.ps1 -Version 1.1.0
+.\package.ps1 -Version 1.1.1
 ```
 
 This creates the portable zip and its checksum in `dist\`.
@@ -46,7 +46,7 @@ Administrator rights are required for CPU temperatures.
 
 ## Alerts
 
-Set the limits and phone alerts on the settings page: tray icon → *Settings and phone alerts*, or `http://localhost:8085/setup`. It opens by itself on the first run and only works on the PC itself. The QR code opens a temporary page (10 minutes) that helps a phone on the same network subscribe.
+Set the limits and phone alerts on the settings page: tray icon → *Settings and phone alerts*, the gear button on the dashboard (shown only on the PC), or `http://localhost:8085/setup`. It opens by itself on the first run and only works on the PC itself. The QR code opens a temporary page (10 minutes) that helps a phone on the same network subscribe.
 
 <p align="center"><img src="docs/settings.png" width="520" alt="Settings page with alert limits and a QR code for phone alerts"></p>
 

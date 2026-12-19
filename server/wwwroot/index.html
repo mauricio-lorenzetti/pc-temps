@@ -145,6 +145,9 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     <button class="icon" id="openSettings" type="button" aria-label="Alert thresholds" title="Alert thresholds">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/><line x1="11.5" y1="9" x2="11.5" y2="17"/></svg>
     </button>
+    <a class="icon" id="setupLink" href="/setup" aria-label="Settings and phone alerts" title="Settings and phone alerts" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.82 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </a>
   </div>
   <div class="status"><span class="dot" id="dot"></span><span id="statusText">Disconnected</span><span>&middot;</span><span id="ago">No data</span></div>
 </header>
@@ -495,6 +498,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
   // Alert settings only open on the PC itself
   function renderSetup(has) {
     var n = $('setupNote'), here = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    $('setupLink').hidden = !has || !here;
     var html = !has ? '' : here ? '<a class="btn" style="display:block;text-align:center" href="/setup">Alert limits and phone alerts</a>'
       : 'Alert limits and phone alerts are set up on your PC: right-click the PC Temps icon near the clock.';
     if (n.innerHTML !== html) n.innerHTML = html;

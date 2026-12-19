@@ -20,7 +20,7 @@ USE
 
 SETTINGS AND PHONE ALERTS
 A welcome page opens the first time. To get back to it, right-click the icon and choose
-"Settings and phone alerts". It only opens on this PC, not from other devices.
+"Settings and phone alerts", or click the gear on the dashboard. It only opens on this PC, not from other devices.
 
 - Alert limits: the defaults are for an Intel i5-12400F and a Radeon RX 6700 XT. Look up
   the maximum temperature of YOUR CPU and GPU and change them.

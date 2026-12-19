@@ -9,15 +9,17 @@
 param([switch]$Remove)
 
 $ErrorActionPreference = 'Stop'
+$log = Join-Path $PSScriptRoot 'autostart.log'
 $id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     $arg = if ($Remove) { ' -Remove' } else { '' }
-    Start-Process pwsh -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command',"Set-Location -LiteralPath '$PSScriptRoot'; & '$PSCommandPath'$arg; Start-Sleep 4"
+    try {
+        Start-Process pwsh -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command',"Set-Location -LiteralPath '$PSScriptRoot'; & '$PSCommandPath'$arg; Start-Sleep 4"
+    } catch { Write-Host "Not installed: the admin prompt was declined or couldn't open. $($_.Exception.Message)" }
     return
 }
 
 $name   = 'PC Temps Monitor'
-$log    = Join-Path $PSScriptRoot 'autostart.log'
 $server = Join-Path $PSScriptRoot 'server'
 # Program Files, because the task runs this exe as admin: normal programs must not be able to replace it.
 $app    = Join-Path $env:ProgramFiles 'PC Temps'
