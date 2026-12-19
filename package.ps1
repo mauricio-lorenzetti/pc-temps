@@ -2,7 +2,7 @@
 # .NET and all libraries are included. The app itself offers to install the PawnIO driver if it's missing.
 #
 #   .\package.ps1 -Version 1.0.0
-param([string]$Version = '1.0.0')
+param([string]$Version = '1.1.0')
 
 $ErrorActionPreference = 'Stop'
 $dist = Join-Path $PSScriptRoot 'dist'

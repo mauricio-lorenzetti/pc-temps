@@ -158,7 +158,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
 <dialog id="settings">
   <form method="dialog">
     <h2>Alert thresholds</h2>
-    <p>Numbers turn red above these. Saved on this device only; the defaults come from <code>appsettings.json</code> on the PC.</p>
+    <p>Numbers turn red above these. Saved on this device only; this only changes the colors.</p>
     <div class="field">
       <label for="thrCpu">CPU</label>
       <span class="in"><input id="thrCpu" type="number" inputmode="decimal" min="30" max="115" step="1">°C</span>
@@ -169,7 +169,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
       <span class="in"><input id="thrGpu" type="number" inputmode="decimal" min="30" max="115" step="1">°C</span>
       <small id="thrGpuDef"></small>
     </div>
-    <p style="margin:4px 0 8px">Alerts (Windows notification + phone push) are set separately in <code>appsettings.json</code> → <code>Alerts</code>.</p>
+    <p style="margin:4px 0 12px" id="setupNote"></p>
     <div class="testres" id="testres"></div>
     <div class="actions">
       <button class="btn" id="thrReset" type="button">Use PC defaults</button>
@@ -492,6 +492,14 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
       .catch(function () { out.textContent = 'Failed to reach the server.'; });
   });
 
+  // Alert settings only open on the PC itself
+  function renderSetup(has) {
+    var n = $('setupNote'), here = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    var html = !has ? '' : here ? '<a class="btn" style="display:block;text-align:center" href="/setup">Alert limits and phone alerts</a>'
+      : 'Alert limits and phone alerts are set up on your PC: right-click the PC Temps icon near the clock.';
+    if (n.innerHTML !== html) n.innerHTML = html;
+  }
+
   // ---------- alert banner ----------
   var ALERT_TEXT = { warn: 'is hot', crit: 'is CRITICAL', noreading: 'has no reading' };
   var LABELS = { cpu: 'CPU', gpu: 'GPU hotspot' };
@@ -521,6 +529,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     lastData = Date.now();
     maybeReload(d.assetVersion);
     renderAlerts(d.alerts);
+    renderSetup(d.hasSetup);
     if (d.thresholds) {
       var sc = num(d.thresholds.cpu), sg = num(d.thresholds.gpu);
       if (sc !== null) serverThr.cpu = sc;

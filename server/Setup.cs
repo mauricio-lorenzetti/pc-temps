@@ -7,16 +7,18 @@ using Microsoft.Win32;
 /// <summary>First-run and portable-mode helpers.</summary>
 static class Setup
 {
-    /// <summary>Creates appsettings.json from the example, with a random private ntfy topic.</summary>
-    public static void EnsureSettings(string root)
+    /// <summary>Creates appsettings.json from the example, with a random private ntfy topic.
+    /// Returns true on that first run.</summary>
+    public static bool EnsureSettings(string root)
     {
         var target = Path.Combine(root, "appsettings.json");
         var example = Path.Combine(root, "appsettings.example.json");
-        if (File.Exists(target) || !File.Exists(example)) return;
+        if (File.Exists(target) || !File.Exists(example)) return false;
 
         var node = JsonNode.Parse(File.ReadAllText(example))!;
-        node["Alerts"]!["Ntfy"]!["Topic"] = "pctemps-" + RandomNumberGenerator.GetString("abcdefghijkmnpqrstuvwxyz23456789", 20);
+        node["Alerts"]!["Ntfy"]!["Topic"] = SettingsApi.NewTopic();
         File.WriteAllText(target, node.ToJsonString(new() { WriteIndented = true }));
+        return true;
     }
 
     // Official PawnIO 2.2.0 installer. The hash is the one published by both GitHub and winget;

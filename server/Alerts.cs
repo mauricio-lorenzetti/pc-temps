@@ -251,6 +251,22 @@ sealed class AlertService : BackgroundService
         return results;
     }
 
+    /// <summary>Sends a test to the phone only. Returns an error message, or null when ntfy accepted it.</summary>
+    public async Task<string?> SendTestPhone(CancellationToken ct)
+    {
+        var o = _opts.CurrentValue;
+        var n = _notifiers.First(x => x.Name == "ntfy");
+        if (!n.IsEnabled(o)) return "Turn on phone alerts first.";
+        if (DateTime.UtcNow - _lastTest < TimeSpan.FromSeconds(3)) return "Wait a few seconds between tests.";
+        _lastTest = DateTime.UtcNow;
+        try { await n.SendAsync(new Alert("test", "Test", AlertKind.Test, null, null), o, ct); return null; }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            _log.LogWarning(e, "Phone test failed");
+            return $"The test couldn't be sent through {o.Ntfy.Server}: {e.Message}";
+        }
+    }
+
     /// <summary>Fires a critical-style alarm (looping sound + beeps) on this PC only, no phone push.</summary>
     public async Task SendTestWindowsAlarm(CancellationToken ct)
     {
@@ -317,7 +333,7 @@ public sealed class WindowsToastNotifier : INotifier
             AlertKind.Warn or AlertKind.Test => "<audio src=\"ms-winsoundevent:Notification.Reminder\"/>",
             _ => "<audio src=\"ms-winsoundevent:Notification.Default\"/>"
         };
-        var local = "http://localhost:8085/";
+        var local = Net.LocalUrl;
         var xml =
             $"<toast{(scenario is null ? "" : $" scenario=\"{scenario}\"")} launch=\"{local}\" activationType=\"protocol\">" +
               "<visual><binding template=\"ToastGeneric\">" +
@@ -382,15 +398,24 @@ public sealed class NtfyNotifier : INotifier
 
 static class Net
 {
-    /// <summary>The dashboard URL as reachable from other devices on the network.</summary>
-    public static string DashboardUrl(AlertOptions o)
+    public static int Port { get; set; } = 8085;
+    public static string LocalUrl => $"http://localhost:{Port}/";
+
+    /// <summary>The dashboard link for other devices: the configured one, or this PC's network address.</summary>
+    public static string DashboardUrl(AlertOptions o) =>
+        string.IsNullOrWhiteSpace(o.DashboardUrl) ? LanUrl() : o.DashboardUrl;
+
+    /// <summary>This PC's address on the local network. Adapters with a gateway come first, so the real
+    /// network wins over virtual ones (Hyper-V, VirtualBox, WSL).</summary>
+    public static string LanUrl()
     {
-        if (!string.IsNullOrWhiteSpace(o.DashboardUrl)) return o.DashboardUrl;
         var ip = NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Select(n => n.GetIPProperties())
+            .OrderByDescending(p => p.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(System.Net.IPAddress.Any)))
+            .SelectMany(p => p.UnicastAddresses)
             .Select(u => u.Address)
             .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !a.ToString().StartsWith("169.254."));
-        return $"http://{ip?.ToString() ?? "localhost"}:8085/";
+        return $"http://{ip?.ToString() ?? "localhost"}:{Port}/";
     }
 }

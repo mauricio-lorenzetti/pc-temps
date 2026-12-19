@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Temps settings</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--card:#141a22;--in:#0f141b;--line:#243041;--muted:#9aa7b8;--text:#e5e7eb;--ok:#34d399;--bad:#f87171}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;max-width:760px;padding:28px 18px 48px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+header img{width:48px;height:48px;border-radius:11px}
+h1{font-size:24px;line-height:1.2;margin:0}
+h2{font-size:18px;margin:0 0 4px}
+p{margin:0 0 14px;color:var(--muted)}
+header p{margin:2px 0 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;margin-bottom:12px}
+th{font-size:13px;font-weight:500;color:var(--muted);text-align:left;padding:4px 8px 4px 0}
+td{padding:6px 8px 6px 0;vertical-align:middle}
+td small{display:block;color:var(--muted)}
+input[type=number],input[type=text],input[type=password]{font:inherit;color:var(--text);background:var(--in);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+input[type=number]{width:84px;font-variant-numeric:tabular-nums}
+button,.btn{font:600 14px/1.2 inherit;font-family:inherit;color:var(--text);background:#243041;border:1px solid #34445a;border-radius:10px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:#2d3c51}
+button.main,.btn.main{background:var(--ok);border-color:var(--ok);color:#06281c}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.msg{font-size:14px;color:var(--ok)}.msg.bad{color:var(--bad)}
+.switch{display:flex;align-items:center;gap:12px;font-weight:600;cursor:pointer;margin:6px 0}
+.switch input{appearance:none;flex:none;width:46px;height:26px;margin:0;border-radius:99px;background:#334155;position:relative;cursor:pointer;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s}
+.switch input:checked{background:var(--ok)}.switch input:checked::after{left:23px}
+.pair{display:grid;grid-template-columns:200px 1fr;gap:22px;margin:18px 0;align-items:start}
+.qr{background:#fff;border-radius:12px;padding:6px;width:200px;height:200px}
+.qr svg{display:block;width:100%;height:100%}
+ol{margin:0 0 12px;padding-left:20px}li{margin-bottom:6px}
+.topic{display:flex;gap:8px}.topic input{font-family:ui-monospace,Consolas,monospace}
+label.f{display:block;margin:12px 0 4px;font-size:14px}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer;color:var(--muted)}
+footer{display:flex;justify-content:flex-end}
+@media(max-width:600px){.pair{grid-template-columns:1fr}.qr{margin:auto}input[type=number]{width:68px;padding:9px 7px}}
+</style>
+</head>
+<body>
+<header><img src="/icon.svg" alt=""><div><h1 id="title">Settings</h1><p id="intro">Alert limits and phone alerts for this PC.</p></div></header>
+
+<section id="blocked" hidden><h2>Set this up on your PC</h2><p id="blockedText" style="margin:0">For privacy, settings only open on the PC that runs PC Temps. There, right-click its icon near the clock and choose <b>Settings and phone alerts</b>.</p></section>
+
+<div id="main" hidden>
+<section>
+  <h2>Alert limits</h2>
+  <p>You get an alert when a temperature stays above these for a few seconds. Look up the maximum for your exact CPU and GPU.</p>
+  <form id="limits">
+    <table>
+      <thead><tr><th></th><th>Warning °C</th><th>Critical °C</th><th>Hardware max °C</th></tr></thead>
+      <tbody>
+        <tr><td>CPU<small id="cpuName"></small></td>
+          <td><input type="number" id="cpuWarn" min="40" max="125" step="any" required aria-label="CPU warning"></td>
+          <td><input type="number" id="cpuCrit" min="40" max="125" step="any" required aria-label="CPU critical"></td>
+          <td><input type="number" id="cpuMax" min="40" max="125" step="any" required aria-label="CPU hardware maximum"></td></tr>
+        <tr><td>GPU hotspot<small id="gpuName"></small></td>
+          <td><input type="number" id="gpuWarn" min="40" max="125" step="any" required aria-label="GPU warning"></td>
+          <td><input type="number" id="gpuCrit" min="40" max="125" step="any" required aria-label="GPU critical"></td>
+          <td><input type="number" id="gpuMax" min="40" max="125" step="any" required aria-label="GPU hardware maximum"></td></tr>
+      </tbody>
+    </table>
+    <p id="noHotspot" hidden>This GPU doesn't report a hotspot temperature, so GPU alerts won't run.</p>
+    <p id="detected" hidden><span></span> <button type="button" id="useDetected">Use suggested limits</button></p>
+    <div class="row"><button class="main">Save limits</button><span class="msg" id="limitsMsg" role="status"></span></div>
+  </form>
+</section>
+
+<section>
+  <h2>Phone alerts</h2>
+  <p>Optional. Alerts reach your phone anywhere through the free <b>ntfy</b> app and its public service, ntfy.sh.</p>
+  <label class="switch"><input type="checkbox" id="enabled" role="switch"> Send alerts to my phone</label>
+  <span class="msg" id="phoneMsg" role="status"></span>
+
+  <div id="phone" hidden>
+    <div class="pair">
+      <div><div class="qr" id="qr" role="img" aria-label="QR code to set up your phone"></div></div>
+      <div>
+        <ol>
+          <li>Connect your phone to the same Wi-Fi as this PC.</li>
+          <li>Scan the code with its camera and follow the steps there.</li>
+          <li>Come back and send a test.</li>
+        </ol>
+        <div class="row"><button class="main" id="test" type="button">Send test</button><button id="newCode" type="button">New code</button></div>
+        <p id="codeNote" style="font-size:13px;margin:10px 0 0">The code works for 10 minutes.</p>
+        <span class="msg" id="testMsg" role="status"></span>
+      </div>
+    </div>
+    <label class="f" for="topic">Can't scan? In the ntfy app, subscribe to this topic:</label>
+    <div class="topic"><input type="text" id="topic" readonly><button id="copy" type="button">Copy</button></div>
+    <p style="font-size:13px;margin-top:8px">It's private to this PC. Anyone who knows it can read your alerts. <button id="newTopic" type="button" style="padding:5px 10px;font-size:13px">Make a new topic</button></p>
+  </div>
+
+  <details><summary>Use my own ntfy server</summary>
+    <form id="serverForm">
+      <label class="f" for="server">Server address</label><input type="text" id="server" spellcheck="false">
+      <label class="f" for="token">Access token (optional)</label><input type="password" id="token" autocomplete="off">
+      <div class="row" style="margin-top:12px"><button>Save server</button><button type="button" id="clearToken" hidden>Remove token</button><span class="msg" id="serverMsg" role="status"></span></div>
+    </form>
+  </details>
+</section>
+<footer><a class="btn main" href="/">Open dashboard</a></footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); }, cur = null, pairTimer = 0, limitsShown = false;
+
+  function api(path, body) {
+    return fetch('/api/settings' + path, body === undefined ? { cache: 'no-store' } :
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .catch(function () { throw new Error("Can't reach PC Temps. Is it still running?"); })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) { var e = new Error(j.error || 'Something went wrong (' + r.status + ').'); e.status = r.status; throw e; }
+          return j;
+        });
+      });
+  }
+  function say(id, text, bad) { $(id).textContent = text; $(id).className = 'msg' + (bad ? ' bad' : ''); }
+  function run(id, btn, promise, done) {
+    if (btn) btn.disabled = true;
+    say(id, 'Working…');
+    return promise.then(function (j) { say(id, done); return j; }, function (e) { say(id, e.message, true); })
+      .then(function (j) { if (btn) btn.disabled = false; return j; });
+  }
+  function fill(k, l) { $(k + 'Warn').value = l.warn; $(k + 'Crit').value = l.crit; $(k + 'Max').value = l.max; }
+  function read(k) { return { warn: +$(k + 'Warn').value, crit: +$(k + 'Crit').value, max: +$(k + 'Max').value }; }
+
+  function show(s) {
+    cur = s;
+    if (!limitsShown) { fill('cpu', s.cpu.limits); fill('gpu', s.gpu.limits); limitsShown = true; }
+    $('cpuName').textContent = s.cpu.name || 'Not detected';
+    $('gpuName').textContent = s.gpu.name || 'Not detected';
+    $('noHotspot').hidden = !s.gpu.name || s.gpu.hasHotspot;
+    var m = s.cpu.detectedMax;
+    $('detected').hidden = !m || m === s.cpu.limits.max;
+    if (m) $('detected').firstElementChild.textContent = 'Your CPU reports a maximum of ' + m + ' °C.';
+    $('enabled').checked = s.phone.enabled;
+    $('phone').hidden = !s.phone.enabled;
+    $('topic').value = s.phone.topic;
+    $('server').value = s.phone.server;
+    $('token').placeholder = s.phone.hasToken ? 'Saved. Type to replace it' : '';
+    $('clearToken').hidden = !s.phone.hasToken;
+    if (s.phone.enabled) pair();
+  }
+  function pair() {
+    clearTimeout(pairTimer);
+    api('/pair', {}).then(function (p) {
+      $('qr').innerHTML = p.svg; $('qr').style.opacity = 1;
+      $('codeNote').textContent = 'The code works for 10 minutes.';
+      pairTimer = setTimeout(function () { $('qr').style.opacity = .1; $('codeNote').textContent = 'This code has expired. Choose New code.'; }, p.seconds * 1000);
+    }).catch(function (e) { $('codeNote').textContent = e.message; });
+  }
+  function savePhone(enabled, token) { return api('/phone', { enabled: enabled, server: $('server').value, token: token }); }
+
+  $('limits').onsubmit = function (e) {
+    e.preventDefault();
+    run('limitsMsg', e.submitter, api('/limits', { cpu: read('cpu'), gpu: read('gpu') }), 'Saved').then(function (s) {
+      if (s) { cur = s; $('detected').hidden = !s.cpu.detectedMax || s.cpu.detectedMax === s.cpu.limits.max; }
+    });
+  };
+  $('useDetected').onclick = function () { var m = cur.cpu.detectedMax; fill('cpu', { warn: m - 10, crit: m - 5, max: m }); say('limitsMsg', 'Filled in. Save to apply.'); };
+  $('enabled').onchange = function () {
+    var on = this.checked;
+    $('server').value = cur.phone.server;
+    run('phoneMsg', this, savePhone(on, null), on ? 'Phone alerts are on' : 'Phone alerts are off').then(function (s) { show(s || cur); });
+  };
+  $('newCode').onclick = pair;
+  $('test').onclick = function () { run('testMsg', this, api('/test-phone', {}), 'Sent. Check your phone.'); };
+  $('copy').onclick = function () {
+    var b = this;
+    navigator.clipboard.writeText($('topic').value).then(function () { b.textContent = 'Copied'; }, function () { $('topic').select(); })
+      .then(function () { setTimeout(function () { b.textContent = 'Copy'; }, 2000); });
+  };
+  $('newTopic').onclick = function () {
+    if (!confirm('Make a new topic? Phones using the current one stop getting alerts until you set them up again.')) return;
+    run('phoneMsg', this, api('/topic', {}), 'New topic made. Set up your phone again.').then(function (s) { if (s) show(s); });
+  };
+  $('serverForm').onsubmit = function (e) {
+    e.preventDefault();
+    run('serverMsg', e.submitter, savePhone(cur.phone.enabled, $('token').value || null), 'Saved').then(function (s) { if (s) { $('token').value = ''; show(s); } });
+  };
+  $('clearToken').onclick = function () { run('serverMsg', this, savePhone(cur.phone.enabled, ''), 'Token removed').then(function (s) { if (s) show(s); }); };
+
+  if (location.pathname === '/welcome') {
+    document.title = 'Welcome to PC Temps';
+    $('title').textContent = 'Welcome to PC Temps';
+    $('intro').textContent = "It's running, with its icon near the clock. Check these two things, or skip straight to the dashboard.";
+  }
+  api('').then(function (s) { $('main').hidden = false; show(s); }, function (e) {
+    if (e.status !== 403) $('blockedText').textContent = e.message;
+    $('blocked').hidden = false;
+  });
+})();
+</script>
+</body>
+</html>

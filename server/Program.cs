@@ -5,7 +5,7 @@ using LibreHardwareMonitor.Hardware;
 // Otherwise the project folder is used (dotnet run, or --contentRoot from the autostart task).
 var contentRootArg = new ConfigurationBuilder().AddCommandLine(args).Build()["contentRoot"];
 var portable = contentRootArg is null && !File.Exists("RemoteMonitor.csproj");
-Setup.EnsureSettings(portable ? AppContext.BaseDirectory : contentRootArg ?? Directory.GetCurrentDirectory());
+var firstRun = Setup.EnsureSettings(portable ? AppContext.BaseDirectory : contentRootArg ?? Directory.GetCurrentDirectory());
 Setup.OfferPawnIo();
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -47,9 +47,17 @@ object Payload(TempSnapshot s) => new
         Cpu = app.Configuration.GetValue("Thresholds:Cpu", 85.0),
         Gpu = app.Configuration.GetValue("Thresholds:Gpu", 95.0)
     },
+    HasSetup = true, // tells the page that this server has the settings screen
     AssetVersion = $"{bootId}-{Volatile.Read(ref assetRev)}",
     Alerts = app.Services.GetRequiredService<AlertService>().Active
 };
+
+SettingsApi.Map(app);
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    Net.Port = new Uri(app.Urls.First()).Port;
+    if (firstRun && Environment.UserInteractive) Setup.OpenAsUser(Net.LocalUrl + "welcome");
+});
 
 app.MapGet("/api/alerts", (AlertService a) => Results.Json(new
 {
@@ -91,6 +99,8 @@ sealed class SensorService : BackgroundService
     private readonly object _lock = new();
     private readonly Computer _computer = new() { IsCpuEnabled = true, IsGpuEnabled = true };
     private TempSnapshot _snap = new(DateTime.UtcNow, new(null, null), new(null, null, null));
+    /// <summary>The CPU's own temperature limit, when it reports one (Intel: reading + distance to limit).</summary>
+    public double? CpuMax { get; private set; }
     public TempSnapshot Snapshot { get { lock (_lock) return _snap; } }
 
     static double? R(float? v) => v is float f && !float.IsNaN(f) ? Math.Round(f, 1) : null;
@@ -130,6 +140,12 @@ sealed class SensorService : BackgroundService
             if (cpu != null)
             {
                 var temps = cpu.Sensors.Where(s => s.SensorType == SensorType.Temperature && s.Value.HasValue).ToList();
+                const string distance = " Distance to TjMax";
+                var left = temps.FirstOrDefault(s => s.Name.EndsWith(distance) && s.Value > 0);
+                var core0 = left is null ? null : temps.FirstOrDefault(s => s.Name == left.Name[..^distance.Length]);
+                if (core0?.Value is > 0) CpuMax = Math.Round(core0.Value.Value + left!.Value!.Value);
+                temps.RemoveAll(s => s.Name.EndsWith(distance)); // a margin, not a temperature
+
                 var pkg = temps.FirstOrDefault(s => s.Name.Equals("CPU Package", StringComparison.OrdinalIgnoreCase));
                 if (pkg != null) cpuTemp = R(pkg.Value);
                 else

@@ -14,22 +14,22 @@ START
 
 USE
 - The gauge icon near the clock (maybe under the ^ arrow) opens the dashboard.
-- Right-click it for the phone link, test alerts, settings and Exit.
+- Right-click it for settings, the phone link, test alerts and Exit.
 - Anyone on your local network can open the page; it has no password.
   Don't expose port 8085 to the internet.
 
-ALERT LIMITS
-Right-click the icon > Open settings file. Changes apply when you save.
-The defaults are for an Intel i5-12400F and a Radeon RX 6700 XT. Look up the maximum
-temperature of YOUR CPU and GPU and adjust Alerts > Cpu / Gpu (Warn, Crit, Max).
-Some GPUs, including many integrated ones, don't report a hotspot. The page then shows
-only the core temperature, and GPU alerts don't run.
+SETTINGS AND PHONE ALERTS
+A welcome page opens the first time. To get back to it, right-click the icon and choose
+"Settings and phone alerts". It only opens on this PC, not from other devices.
 
-PHONE ALERTS (off by default)
-Install the ntfy app, subscribe to the Topic in the settings file, and set
-Alerts > Ntfy > Enabled to true. The topic is random and private to you: don't share it.
-Alerts are sent through the public ntfy.sh service.
-
+- Alert limits: the defaults are for an Intel i5-12400F and a Radeon RX 6700 XT. Look up
+  the maximum temperature of YOUR CPU and GPU and change them.
+  Some GPUs, including many integrated ones, don't report a hotspot. The page then shows
+  only the core temperature, and GPU alerts don't run.
+- Phone alerts (off by default): switch them on, scan the QR code with your phone on the
+  same Wi-Fi, and follow the steps. They use the free ntfy app and the public ntfy.sh
+  service. Your topic is random and private to this PC: don't share it, and don't give
+  others a copy of this folder once you've used it. Send them the download link instead.
 REMOVE
 Choose Exit in the icon's menu, then delete the folder. Two small things stay behind:
 the firewall rule, if you allowed one, and the notification name in the registry at

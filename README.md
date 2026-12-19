@@ -23,7 +23,7 @@ The page has no password: anyone on your local network can open it. Don't expose
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [PowerShell 7](https://aka.ms/powershell). NuGet downloads the libraries during the build.
 
 ```powershell
-.\package.ps1 -Version 1.0.0
+.\package.ps1 -Version 1.1.0
 ```
 
 This creates the portable zip and its checksum in `dist\`.
@@ -40,20 +40,24 @@ Administrator rights are required for CPU temperatures.
 
 **Autostart (silent):** `.\autostart.ps1` installs the app to `C:\Program Files\PC Temps` and registers the scheduled task "PC Temps Monitor", which runs `RemoteMonitor.exe` as admin 30 s after you log in — no window, no UAC prompt, retried 3× if it fails. Settings and the page are still read from `server\`, so editing `appsettings.json` / `wwwroot` applies live. **After changing C# code, re-run `.\autostart.ps1`** to rebuild and restart it. `.\autostart.ps1 -Remove` stops the server and removes the task.
 
-**Tray icon:** the server shows a PC Temps icon in the notification area (it may start in the hidden-icons `^` overflow — drag it onto the taskbar to keep it visible). Hover for live temps, left-click to open the dashboard, right-click for *Open dashboard*, *Copy phone link*, *Send test alert* and *Exit PC Temps*. It gets a red dot while an alert is active. After *Exit*, start it again from the Start menu shortcut **PC Temps** (runs the task, no UAC prompt). Warnings, errors and alerts are also logged to Event Viewer (Windows Logs → Application, source ".NET Runtime").
+**Tray icon:** the server shows a PC Temps icon in the notification area (it may start in the hidden-icons `^` overflow — drag it onto the taskbar to keep it visible). Hover for live temps, left-click to open the dashboard, right-click for *Open dashboard*, *Copy phone link*, *Settings and phone alerts*, test alerts and *Exit PC Temps*. It gets a red dot while an alert is active. After *Exit*, start it again from the Start menu shortcut **PC Temps** (runs the task, no UAC prompt). Warnings, errors and alerts are also logged to Event Viewer (Windows Logs → Application, source ".NET Runtime").
 
 `.\start.ps1 -Dev` runs under `dotnet watch` (restarts on C# changes). Open pages reload themselves when files in `wwwroot` change or the server restarts.
 
 ## Alerts
 
-Configured in `server/appsettings.json` → `Alerts` (changes apply live). The file is created from `appsettings.example.json` on first run, with a random ntfy topic, and is ignored by git. The default limits are for an i5-12400F and RX 6700 XT, so **set them for your own hardware**:
+Set the limits and phone alerts on the settings page: tray icon → *Settings and phone alerts*, or `http://localhost:8085/setup`. It opens by itself on the first run and only works on the PC itself. The QR code opens a temporary page (10 minutes) that helps a phone on the same network subscribe.
+
+<p align="center"><img src="docs/settings.png" width="520" alt="Settings page with alert limits and a QR code for phone alerts"></p>
+
+Everything is stored in `server/appsettings.json` → `Alerts` (changes apply live). The file is created from `appsettings.example.json` on first run, with a random ntfy topic, and is ignored by git. The default limits are for an i5-12400F and RX 6700 XT, so **set them for your own hardware**:
 
 - Levels: CPU warn 90 / critical 95 °C (i5-12400F limit 100 °C), GPU hotspot warn 105 / critical 109 °C (RX 6700 XT limit 110 °C).
 - A level must hold for `SustainSeconds` (5 s) to fire; "back to normal" once it drops `Hysteresis` (5 °C) below the warning level; reminders every `RepeatMinutes` (10) while it stays hot.
 - **No reading**: a sensor returning null or 0 °C for `NoReadingSeconds` (15 s) raises an alert too. GPUs without a hotspot sensor are skipped unless `RequireHotspot` is true.
 - Channels:
   - **Windows notification** ("PC Temps"). Warnings stay on screen until dismissed; critical and no-reading alerts use the alarm style with a looping sound, plus a few beeps.
-  - **ntfy** phone push (off by default): set `Alerts:Ntfy:Enabled` to true, install the ntfy app and subscribe to the topic in `Alerts:Ntfy:Topic` on `ntfy.sh`. Treat the topic name like a password.
+  - **ntfy** phone push (off by default): turn it on from the settings page and scan the QR code. Treat the topic name like a password.
 - Test from the page (thermometer button → *Send test alert*) or `POST /api/alerts/test`.
 
 ## Endpoints
@@ -63,6 +67,7 @@ Configured in `server/appsettings.json` → `Alerts` (changes apply live). The f
 - `GET /api/sensors` - debug list of all sensors
 - `GET /api/alerts` - active alerts and the last 30 sent
 - `POST /api/alerts/test` - send a test alert through every channel
+- `/api/settings/*` - used by the settings page; only answers on `localhost`
 
 ## License
 

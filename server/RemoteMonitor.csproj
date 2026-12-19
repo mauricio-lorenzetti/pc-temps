@@ -21,11 +21,15 @@
 
   <ItemGroup>
     <!-- appsettings.json is personal (private ntfy topic): never ship it -->
+    <None Remove="pair.html" />
+    <Content Remove="pair.html" />
+    <Content Include="pair.html" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
     <Content Update="appsettings.json;appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 
 </Project>

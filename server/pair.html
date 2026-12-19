@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PC Temps phone alerts</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:460px;padding:24px 18px 40px;background:#0b0f14;color:#e5e7eb;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:24px;margin:0 0 4px}
+p{margin:0 0 14px;color:#a3afbf}
+ol{margin:20px 0;padding:0;list-style:none;counter-reset:s}
+li{counter-increment:s;background:#141a22;border:1px solid #243041;border-radius:14px;padding:16px;margin-bottom:12px}
+li>b::before{content:counter(s) ". "}
+li p{margin:4px 0 12px}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;border:1px solid #34506b;background:#243041;color:#fff;font:600 16px/1.2 inherit;font-family:inherit;text-align:center;text-decoration:none;cursor:pointer}
+.main{background:#34d399;border-color:#34d399;color:#06281c}
+.topic{width:100%;margin-bottom:10px;padding:12px;border-radius:10px;border:1px solid #243041;background:#0f141b;color:#fff;font:16px ui-monospace,Menlo,Consolas,monospace;text-align:center}
+.ios .android,.android-phone .ios-only,body:not(.ios):not(.android-phone) .only-detected{display:none}
+[data-state=ready] .expired,[data-state=expired] .ready{display:none}
+body:not(.custom) .custom-only{display:none}
+</style>
+</head>
+<body data-state="{{state}}" class="{{custom}}">
+<h1>PC Temps phone alerts</h1>
+
+<div class="expired">
+  <p>This link has expired. On your PC, choose <b>New code</b> on the phone alerts screen and scan again.</p>
+</div>
+
+<div class="ready">
+  <p>Get a notification on this phone when your PC overheats, wherever you are.</p>
+  <ol>
+    <li><b>Install the free ntfy app</b>
+      <p>Already have it? Go to step 2.</p>
+      <a class="btn ios-only" href="https://apps.apple.com/app/ntfy/id1625396347">App Store (iPhone)</a>
+      <a class="btn android" style="margin-top:8px" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Google Play (Android)</a>
+    </li>
+    <li class="android"><b>Subscribe</b>
+      <p>This opens ntfy with your PC already added.</p>
+      <a class="btn main" href="{{link}}">Subscribe in ntfy</a>
+    </li>
+    <li class="ios-only"><b>Copy your private topic</b>
+      <p>On iPhone, you add it in the app yourself.</p>
+      <input class="topic" id="topic" readonly value="{{topic}}" aria-label="Topic">
+      <button class="btn main" id="copy" type="button">Copy topic</button>
+    </li>
+    <li class="ios-only"><b>Add it in ntfy</b>
+      <p>Open ntfy, tap <b>+</b>, paste the topic and subscribe. Allow notifications if asked.</p>
+      <p class="custom-only">Choose to use another server and enter <b>{{server}}</b></p>
+    </li>
+    <li><b>Test it</b>
+      <p style="margin-bottom:0">On your PC, click <b>Send test</b>. It should arrive within seconds.</p>
+    </li>
+  </ol>
+  <p>Keep the topic private: anyone who knows it can read these alerts.</p>
+</div>
+
+<script>
+  var ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) document.body.classList.add('ios');
+  else if (/Android/.test(ua)) document.body.classList.add('android-phone');
+  var t = document.getElementById('topic'), b = document.getElementById('copy');
+  // navigator.clipboard needs HTTPS, which a local address doesn't have
+  b.onclick = function () {
+    t.focus(); t.setSelectionRange(0, t.value.length);
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    b.textContent = ok ? 'Copied' : 'Press and hold the topic to copy it';
+  };
+</script>
+</body>
+</html>

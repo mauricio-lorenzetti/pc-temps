@@ -11,7 +11,6 @@ using Microsoft.Extensions.Options;
 sealed class TrayService(SensorService sensors, AlertService alerts, IOptionsMonitor<AlertOptions> opts,
                          IHostApplicationLifetime life, IWebHostEnvironment env, ILogger<TrayService> log) : IHostedService
 {
-    const string LocalUrl = "http://localhost:8085/";
     SynchronizationContext? _ui;
     NotifyIcon? _icon;
     Icon? _normal, _alert;
@@ -83,7 +82,7 @@ sealed class TrayService(SensorService sensors, AlertService alerts, IOptionsMon
             Native.AppendMenu(menu, Native.MF_STRING, CmdCopy, "Copy phone link");
             Native.AppendMenu(menu, Native.MF_STRING, CmdTest, "Send test alert (PC + phone)");
             Native.AppendMenu(menu, Native.MF_STRING, CmdTestAlarm, "Test Windows alarm");
-            Native.AppendMenu(menu, Native.MF_STRING, CmdSettings, "Open settings file");
+            Native.AppendMenu(menu, Native.MF_STRING, CmdSettings, "Settings and phone alerts");
             Native.AppendMenu(menu, Native.MF_SEPARATOR, 0, null);
             Native.AppendMenu(menu, Native.MF_STRING, CmdExit, "Exit PC Temps");
             Native.SetMenuDefaultItem(menu, CmdOpen, 0); // bold, like other tray menus
@@ -112,7 +111,7 @@ sealed class TrayService(SensorService sensors, AlertService alerts, IOptionsMon
                         catch (Exception e) { log.LogError(e, "Test alarm from tray failed"); }
                     });
                     break;
-                case CmdSettings: Setup.OpenAsUser(Path.Combine(env.ContentRootPath, "appsettings.json")); break;
+                case CmdSettings: Setup.OpenAsUser(Net.LocalUrl + "setup"); break;
                 case CmdExit: life.StopApplication(); break;
             }
         }
@@ -131,7 +130,7 @@ sealed class TrayService(SensorService sensors, AlertService alerts, IOptionsMon
     }
 
     /// <summary>The server runs as admin; going through Explorer opens the browser as the normal user instead.</summary>
-    static void OpenDashboard() => Setup.OpenAsUser(LocalUrl);
+    static void OpenDashboard() => Setup.OpenAsUser(Net.LocalUrl);
 
     void CopyPhoneLink()
     {
