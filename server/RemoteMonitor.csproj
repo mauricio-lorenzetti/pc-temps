@@ -1,6 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <!-- One project, two builds: Windows/ is compiled on Windows and Linux/ on Linux.
+       From Linux, -p:ForWindows=true checks that the Windows code still compiles. -->
   <PropertyGroup>
+    <ForWindows Condition="'$(ForWindows)' == ''">$([MSBuild]::IsOSPlatform('Windows'))</ForWindows>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ForWindows)' != 'true'">
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ForWindows)' == 'true'">
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Windows TFM gives access to Windows.UI.Notifications for toast alerts -->
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <!-- No console window when started by the autostart task. Logs still show when run via `dotnet run`,
@@ -9,8 +22,6 @@
     <!-- Windows Forms for the tray icon -->
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
   <!-- Set by package.ps1 for the portable zip -->
@@ -18,6 +29,12 @@
     <AssemblyName>PCTemps</AssemblyName>
     <ApplicationManifest>portable.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Linux/**" Condition="'$(ForWindows)' == 'true'" />
+    <Compile Remove="Windows/**" Condition="'$(ForWindows)' != 'true'" />
+    <Content Include="Linux/icons/**" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" Condition="'$(ForWindows)' != 'true'" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- appsettings.json is personal (private ntfy topic): never ship it -->
@@ -28,7 +45,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" Condition="'$(ForWindows)' == 'true'" />
+    <!-- Tray icon on Linux (StatusNotifierItem over D-Bus) -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" Condition="'$(ForWindows)' != 'true'" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
 

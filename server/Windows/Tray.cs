@@ -107,7 +107,7 @@ sealed class TrayService(SensorService sensors, AlertService alerts, IOptionsMon
                 case CmdTestAlarm:
                     _ = Task.Run(async () =>
                     {
-                        try { await alerts.SendTestWindowsAlarm(CancellationToken.None); }
+                        try { await alerts.SendTestAlarm(CancellationToken.None); }
                         catch (Exception e) { log.LogError(e, "Test alarm from tray failed"); }
                     });
                     break;

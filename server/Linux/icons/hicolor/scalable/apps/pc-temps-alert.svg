@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a2330"/>
+      <stop offset="1" stop-color="#0b0f14"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.5">
+      <stop offset="0" stop-color="#fb923c" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#fb923c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="heat" gradientUnits="userSpaceOnUse" x1="106" y1="0" x2="406" y2="0">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset=".5" stop-color="#fbbf24"/>
+      <stop offset=".8" stop-color="#fb923c"/>
+      <stop offset="1" stop-color="#f87171"/>
+    </linearGradient>
+  </defs>
+
+  <!-- full-bleed square: iOS rounds the corners itself -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+
+  <g transform="translate(0 14)">
+    <!-- track: 240° arc, centre (256,280), r 150 -->
+    <path d="M126.1 355 A150 150 0 1 1 385.9 355" fill="none" stroke="#243041" stroke-width="40" stroke-linecap="round"/>
+    <!-- value: ~72% of the sweep -->
+    <path d="M126.1 355 A150 150 0 0 1 375.5 189.3" fill="none" stroke="url(#heat)" stroke-width="40" stroke-linecap="round"/>
+
+    <!-- ticks every 30° -->
+    <g stroke="#4a5869" stroke-width="6" stroke-linecap="round">
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(150 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(180 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(210 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(240 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(270 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(300 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(330 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(360 256 280)"/>
+      <line x1="364" y1="280" x2="378" y2="280" transform="rotate(390 256 280)"/>
+    </g>
+
+    <!-- needle pointing at the value -->
+    <g transform="rotate(322.8 256 280)">
+      <path d="M256 267 L358 277 Q362 280 358 283 L256 293 Z" fill="#f8fafc"/>
+    </g>
+    <circle cx="256" cy="280" r="26" fill="#f8fafc"/>
+    <circle cx="256" cy="280" r="11" fill="#141a22"/>
+  </g>
+  <!-- red dot: an alert is active -->
+  <circle cx="376" cy="376" r="120" fill="#f87171" stroke="#0b0f14" stroke-width="28"/>
+</svg>

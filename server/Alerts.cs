@@ -1,11 +1,8 @@
 using System.Net.Http.Json;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
-using System.Security;
 using System.Threading.Channels;
 using Microsoft.Extensions.Options;
-using Microsoft.Win32;
-using Windows.UI.Notifications;
 
 // ---------------------------------------------------------------------------
 // Options (section "Alerts" in appsettings.json, reloaded live on change)
@@ -18,6 +15,7 @@ public sealed class LimitOptions
     public double Max { get; set; }
 }
 
+/// <summary>Desktop notifications. The section is called "Windows" on Linux too, so one settings file works on both.</summary>
 public sealed class WindowsAlertOptions
 {
     public bool Enabled { get; set; } = true;
@@ -86,7 +84,7 @@ public sealed record Alert(string SensorId, string Label, AlertKind Kind, double
     {
         AlertKind.Crit => $"Above the {Limits!.Crit:0}°C critical level. The hard limit is {Limits.Max:0}°C — check fans, airflow and dust.",
         AlertKind.Warn => $"Above the {Limits!.Warn:0}°C warning level (critical at {Limits.Crit:0}°C, hard limit {Limits.Max:0}°C).",
-        AlertKind.NoReading => $"The sensor has returned no value or 0°C. Monitoring may be broken — is the server still running as admin?",
+        AlertKind.NoReading => $"The sensor has returned no value or 0°C. Monitoring may be broken" + (OperatingSystem.IsWindows() ? " — is the server still running as admin?" : " — is the sensor driver still loaded?"),
         AlertKind.Resolved => $"Peak was {Peak:0.0}°C over {Fmt(Duration)}.",
         AlertKind.ReadingRestored => $"Currently {Value:0.0}°C.",
         AlertKind.TestAlarm => "This is how a critical alert looks and sounds. Click Dismiss to stop the sound.",
@@ -268,11 +266,11 @@ sealed class AlertService : BackgroundService
     }
 
     /// <summary>Fires a critical-style alarm (looping sound + beeps) on this PC only, no phone push.</summary>
-    public async Task SendTestWindowsAlarm(CancellationToken ct)
+    public async Task SendTestAlarm(CancellationToken ct)
     {
         var a = new Alert("test", "Test", AlertKind.TestAlarm, null, null);
         lock (_recent) { _recent.AddFirst(a); while (_recent.Count > 30) _recent.RemoveLast(); }
-        var n = _notifiers.First(x => x.Name == "windows");
+        var n = _notifiers.First(x => x.Name != "ntfy");
         await n.SendAsync(a, _opts.CurrentValue, ct);
     }
 
@@ -295,66 +293,6 @@ public interface INotifier
     string Name { get; }
     bool IsEnabled(AlertOptions o);
     Task SendAsync(Alert a, AlertOptions o, CancellationToken ct);
-}
-
-/// <summary>Windows toast. Warnings use the "reminder" scenario and critical/no-reading the "alarm"
-/// scenario, so they stay on screen until dismissed instead of sliding away after a few seconds.</summary>
-public sealed class WindowsToastNotifier : INotifier
-{
-    const string Aumid = "PCTemps.Monitor";
-    readonly string _iconPath;
-    bool _registered;
-
-    public WindowsToastNotifier(IWebHostEnvironment env) => _iconPath = Path.Combine(env.WebRootPath, "icon-192.png");
-
-    public string Name => "windows";
-    public bool IsEnabled(AlertOptions o) => o.Windows.Enabled;
-
-    void Register()
-    {
-        if (_registered) return;
-        // Registering an AppUserModelID lets an unpackaged app show toasts under its own name and icon.
-        using var key = Registry.CurrentUser.CreateSubKey($@"Software\Classes\AppUserModelId\{Aumid}");
-        key.SetValue("DisplayName", "PC Temps");
-        key.SetValue("IconUri", _iconPath);
-        key.SetValue("IconBackgroundColor", "FF0B0F14");
-        _registered = true;
-    }
-
-    public Task SendAsync(Alert a, AlertOptions o, CancellationToken ct)
-    {
-        Register();
-        string X(string s) => SecurityElement.Escape(s) ?? "";
-        var scenario = a.Urgent ? "alarm" : a.Kind is AlertKind.Warn or AlertKind.Test ? "reminder" : null;
-        var audio = a.Kind switch
-        {
-            AlertKind.Crit or AlertKind.TestAlarm => "<audio src=\"ms-winsoundevent:Notification.Looping.Alarm\" loop=\"true\"/>",
-            AlertKind.NoReading => "<audio src=\"ms-winsoundevent:Notification.Looping.Alarm2\" loop=\"true\"/>",
-            AlertKind.Warn or AlertKind.Test => "<audio src=\"ms-winsoundevent:Notification.Reminder\"/>",
-            _ => "<audio src=\"ms-winsoundevent:Notification.Default\"/>"
-        };
-        var local = Net.LocalUrl;
-        var xml =
-            $"<toast{(scenario is null ? "" : $" scenario=\"{scenario}\"")} launch=\"{local}\" activationType=\"protocol\">" +
-              "<visual><binding template=\"ToastGeneric\">" +
-                $"<text>{X(a.Title)}</text><text>{X(a.Body)}</text>" +
-                $"<image placement=\"appLogoOverride\" src=\"{X(new Uri(_iconPath).AbsoluteUri)}\"/>" +
-              "</binding></visual>" + audio +
-              "<actions>" +
-                $"<action content=\"Open dashboard\" activationType=\"protocol\" arguments=\"{local}\"/>" +
-                "<action content=\"Dismiss\" activationType=\"system\" arguments=\"dismiss\"/>" +
-              "</actions>" +
-            "</toast>";
-        var doc = new Windows.Data.Xml.Dom.XmlDocument();
-        doc.LoadXml(xml);
-        // Same tag per sensor: a newer alert replaces the older one instead of stacking.
-        var toast = new ToastNotification(doc) { Tag = a.SensorId, Group = "pctemps" };
-        ToastNotificationManager.CreateToastNotifier(Aumid).Show(toast);
-
-        if (a.Kind is AlertKind.Crit or AlertKind.TestAlarm && o.Windows.Beep)
-            _ = Task.Run(() => { for (var i = 0; i < 3; i++) { Console.Beep(1400, 250); Thread.Sleep(120); } });
-        return Task.CompletedTask;
-    }
 }
 
 /// <summary>Phone push through ntfy (https://ntfy.sh). Subscribe to the topic in the ntfy app.</summary>

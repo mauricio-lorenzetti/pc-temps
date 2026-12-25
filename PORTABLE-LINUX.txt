@@ -1,0 +1,42 @@
+PC Temps - live CPU and GPU temperatures in your browser and on your phone
+==========================================================================
+
+START
+1. Extract the whole folder somewhere you'll keep it, inside your home folder:
+       tar xzf PCTemps-<version>-linux-x64.tar.gz
+   To check the download first: sha256sum -c PCTemps-<version>-linux-x64.tar.gz.sha256
+2. Run it as your normal user (no root, no driver to install):
+       ./PCTemps/PCTemps
+3. To open the page from your phone, your firewall must allow TCP port 8085 from your local
+   network. For example, with ufw (use your own network's address):
+       sudo ufw allow from 192.168.0.0/24 to any port 8085 proto tcp
+
+.NET is included. Notifications need notify-send (libnotify). Alert sounds need pw-play or
+paplay and the freedesktop sound theme. Most desktops already have them.
+
+SUPPORTED HARDWARE
+CPU: Intel and AMD. GPU: AMD, including hotspot, and Intel or nouveau cards that report a
+temperature. Cards using NVIDIA's own driver aren't supported yet.
+
+USE
+- The gauge icon in the tray opens the dashboard: http://localhost:8085
+  It works in KDE Plasma. GNOME needs the AppIndicator extension.
+- Right-click it for settings, the phone link, test alerts and Exit.
+- Anyone on your local network can open the page; it has no password.
+  Don't expose port 8085 to the internet.
+- To start it when you log in, add PCTemps to your desktop's autostart programs
+  (KDE: System Settings > Autostart).
+
+SETTINGS AND PHONE ALERTS
+A welcome page opens the first time. Later, use "Settings and phone alerts" in the tray menu
+or http://localhost:8085/setup. It only opens on this PC, not from other devices.
+
+- Alert limits: the defaults are for an Intel i5-12400F and a Radeon RX 6700 XT. Look up
+  the maximum temperature of YOUR CPU and GPU and change them.
+- Phone alerts (off by default): switch them on, scan the QR code with your phone on the
+  same Wi-Fi, and follow the steps. They use the free ntfy app and the public ntfy.sh
+  service. Your topic is private: don't share it, and don't give others a copy of this
+  folder once you've used it. Send them the download link instead.
+
+REMOVE
+Choose Exit in the icon's menu, then delete the folder and any firewall rule you added.

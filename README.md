@@ -2,7 +2,7 @@
 
 <h1 align="center">PC Temps</h1>
 
-Live CPU and GPU hotspot temperatures in a web page for your phone or any device on your local network, with Windows and phone alerts. Windows 10/11, 64-bit.
+Live CPU and GPU hotspot temperatures in a web page for your phone or any device on your local network, with desktop and phone alerts. Windows 10/11 (64-bit) and [Linux](#linux).
 
 <p align="center">
   <img src="docs/classic.png" width="49%" alt="Classic view: large CPU and GPU hotspot temperatures with a history line and minimum, average and maximum">
@@ -43,6 +43,28 @@ Administrator rights are required for CPU temperatures.
 **Tray icon:** the server shows a PC Temps icon in the notification area (it may start in the hidden-icons `^` overflow — drag it onto the taskbar to keep it visible). Hover for live temps, left-click to open the dashboard, right-click for *Open dashboard*, *Copy phone link*, *Settings and phone alerts*, test alerts and *Exit PC Temps*. It gets a red dot while an alert is active. After *Exit*, start it again from the Start menu shortcut **PC Temps** (runs the task, no UAC prompt). Warnings, errors and alerts are also logged to Event Viewer (Windows Logs → Application, source ".NET Runtime").
 
 `.\start.ps1 -Dev` runs under `dotnet watch` (restarts on C# changes). Open pages reload themselves when files in `wwwroot` change or the server restarts.
+
+## Linux
+
+Download `PCTemps-<version>-linux-x64.tar.gz` from **Releases**, extract it and run `./PCTemps/PCTemps`. .NET is included; details are in [PORTABLE-LINUX.txt](PORTABLE-LINUX.txt). No root and no extra driver: temperatures come from the kernel's own sensors (`/sys/class/hwmon`).
+
+To run or build from source you need the .NET 10 SDK:
+
+```bash
+./start.sh              # run from source (--dev restarts on C# changes)
+./autostart.sh          # install as a systemd user service that starts when you log in
+./autostart.sh --remove # stop it and remove what was installed
+./firewall.sh           # ufw/firewalld: allow TCP 8085 from your local network (asks for your password)
+```
+
+- **CPU**: Intel (`coretemp`) and AMD (`k10temp`, `zenpower`). **GPU**: AMD (`amdgpu`, including hotspot), and Intel or nouveau cards that report a temperature. NVIDIA's own driver doesn't publish temperatures there, so those cards aren't supported yet.
+- **Tray icon**: works in KDE Plasma. GNOME needs the AppIndicator extension.
+- **Notifications** use `notify-send` (libnotify); sounds need `pw-play` or `paplay` and the freedesktop sound theme. The `Alerts:Windows` settings apply to them: `Enabled` turns them on or off, `Beep` the critical alarm sound (repeats until dismissed, 2 minutes at most).
+- **Logs**: `journalctl --user -u pc-temps`. After *Exit PC Temps*, start it again from the application menu.
+- After changing C# code, run `./autostart.sh` again. Settings and the page are read from `server/`, so don't move the folder without re-running it.
+- `./package.sh <version>` builds the portable download; `package.ps1` makes the Windows zip.
+
+Code for each system is in `server/Windows` and `server/Linux`; everything else is shared.
 
 ## Alerts
 
