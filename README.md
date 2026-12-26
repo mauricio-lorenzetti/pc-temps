@@ -12,7 +12,16 @@ Live CPU and GPU hotspot temperatures in a web page for your phone or any device
 
 ## Download
 
-Get the zip from this repository's **Releases** page, extract it and run `PCTemps.exe`. .NET and all libraries are included. CPU temperatures also need the [PawnIO](https://pawnio.eu/) driver. If it's missing, the app offers to download the official installer from GitHub, checks its SHA-256 and installs it.
+Both are on this repository's [Releases](https://github.com/mauricio-lorenzetti/pc-temps/releases) page. .NET and all libraries are included.
+
+| System | Latest | File |
+|---|---|---|
+| Windows 10/11, 64-bit | [1.1.1](https://github.com/mauricio-lorenzetti/pc-temps/releases/tag/v1.1.1) | `PCTemps-1.1.1-win-x64.zip` |
+| Linux, 64-bit Intel/AMD | [1.2.0](https://github.com/mauricio-lorenzetti/pc-temps/releases/tag/v1.2.0) | `PCTemps-1.2.0-linux-x64.tar.gz` |
+
+**Linux:** extract it and run `./PCTemps/PCTemps`. See [Linux](#linux) for supported hardware and autostart.
+
+**Windows:** extract the zip and run `PCTemps.exe`. CPU temperatures also need the [PawnIO](https://pawnio.eu/) driver. If it's missing, the app offers to download the official installer from GitHub, checks its SHA-256 and installs it.
 
 The app isn't signed, so Windows SmartScreen may warn you. Compare the zip with the published `.sha256` file first, or build it yourself. Details are in [PORTABLE.txt](PORTABLE.txt).
 
@@ -20,15 +29,22 @@ The page has no password: anyone on your local network can open it. Don't expose
 
 ## Build it yourself
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [PowerShell 7](https://aka.ms/powershell). NuGet downloads the libraries during the build.
+The same code builds for both systems: the project picks the right version for the system you build on. Shared code is in `server/`, and the parts that differ (sensors, notifications, tray icon) are in `server/Windows` and `server/Linux`.
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), plus [PowerShell 7](https://aka.ms/powershell) on Windows. NuGet downloads the libraries during the build.
 
 ```powershell
-.\package.ps1 -Version 1.1.1
+.\package.ps1 -Version 1.2.0   # Windows: portable zip
+```
+```bash
+./package.sh 1.2.0             # Linux: portable tar.gz
 ```
 
-This creates the portable zip and its checksum in `dist\`.
+The package and its checksum are created in `dist`. On Linux, `dotnet build server -p:ForWindows=true` checks that the Windows code still compiles.
 
-## Run from source
+## Run from source (Windows)
+
+For Linux, see [below](#linux).
 
 ```powershell
 .\start.ps1
@@ -62,9 +78,6 @@ To run or build from source you need the .NET 10 SDK:
 - **Notifications** use `notify-send` (libnotify); sounds need `pw-play` or `paplay` and the freedesktop sound theme. The `Alerts:Windows` settings apply to them: `Enabled` turns them on or off, `Beep` the critical alarm sound (repeats until dismissed, 2 minutes at most).
 - **Logs**: `journalctl --user -u pc-temps`. After *Exit PC Temps*, start it again from the application menu.
 - After changing C# code, run `./autostart.sh` again. Settings and the page are read from `server/`, so don't move the folder without re-running it.
-- `./package.sh <version>` builds the portable download; `package.ps1` makes the Windows zip.
-
-Code for each system is in `server/Windows` and `server/Linux`; everything else is shared.
 
 ## Alerts
 
@@ -78,7 +91,7 @@ Everything is stored in `server/appsettings.json` → `Alerts` (changes apply li
 - A level must hold for `SustainSeconds` (5 s) to fire; "back to normal" once it drops `Hysteresis` (5 °C) below the warning level; reminders every `RepeatMinutes` (10) while it stays hot.
 - **No reading**: a sensor returning null or 0 °C for `NoReadingSeconds` (15 s) raises an alert too. GPUs without a hotspot sensor are skipped unless `RequireHotspot` is true.
 - Channels:
-  - **Windows notification** ("PC Temps"). Warnings stay on screen until dismissed; critical and no-reading alerts use the alarm style with a looping sound, plus a few beeps.
+  - **Desktop notification** ("PC Temps"; on Linux see [above](#linux)). On Windows, warnings stay on screen until dismissed; critical and no-reading alerts use the alarm style with a looping sound, plus a few beeps.
   - **ntfy** phone push (off by default): turn it on from the settings page and scan the QR code. Treat the topic name like a password.
 - Test from the page (thermometer button → *Send test alert*) or `POST /api/alerts/test`.
 
