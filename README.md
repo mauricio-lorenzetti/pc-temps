@@ -2,13 +2,20 @@
 
 <h1 align="center">PC Temps</h1>
 
-Live CPU and GPU hotspot temperatures in a web page for your phone or any device on your local network, with desktop and phone alerts. Windows 10/11 (64-bit) and [Linux](#linux).
+Live CPU and GPU hotspot temperatures in a web page for your phone or any device on your local network, with RAM and VRAM use, and desktop and phone alerts. Windows 10/11 (64-bit) and [Linux](#linux).
 
 <p align="center">
-  <img src="docs/classic.png" width="49%" alt="Classic view: large CPU and GPU hotspot temperatures with a history line and minimum, average and maximum">
-  <img src="docs/gauge.png" width="49%" alt="Gauge view: a dial for CPU and one for GPU hotspot">
+  <img src="docs/classic.png" width="49%" alt="Classic view: large CPU and GPU hotspot temperatures with history and minimum, average and maximum, and bars for RAM and VRAM">
+  <img src="docs/gauge.png" width="49%" alt="Gauge view: a dial for CPU with RAM use below it, and one for GPU hotspot with VRAM use">
 </p>
-<p align="center"><img src="docs/phone.png" width="260" alt="Gauge view on a phone, with the dials stacked"></p>
+<p align="center"><img src="docs/phone.png" width="260" alt="Gauge view on a phone, with the cards stacked"></p>
+
+## What it shows
+
+- **CPU and GPU hotspot temperature**, with the last two minutes and the minimum, average and maximum. The server keeps those from the moment it starts, so every device shows the same ones. **Reset** starts them over for all devices.
+- **RAM** as one bar split into used and free, plus committed memory on Windows. On Linux it also shows cached files (freed when programs need the space), swap and paging. The white line marks the highest use.
+- **RAM by app**: open the list in the CPU card. Processes of the same app are added together. App names are shown only on the PC itself unless you set `ShowProcessesOnNetwork` to `true` in `appsettings.json`, because the page has no password.
+- **VRAM**, plus the system RAM the GPU borrows (shared). On Linux this needs an AMD card.
 
 ## Download
 
@@ -18,6 +25,8 @@ Both are on this repository's [Releases](https://github.com/mauricio-lorenzetti/
 |---|---|---|
 | Windows 10/11, 64-bit | [1.1.1](https://github.com/mauricio-lorenzetti/pc-temps/releases/tag/v1.1.1) | `PCTemps-1.1.1-win-x64.zip` |
 | Linux, 64-bit Intel/AMD | [1.2.0](https://github.com/mauricio-lorenzetti/pc-temps/releases/tag/v1.2.0) | `PCTemps-1.2.0-linux-x64.tar.gz` |
+
+Memory use, shared statistics and the app list are newer than these downloads. Until the next release, build from source to get them.
 
 **Linux:** extract it and run `./PCTemps/PCTemps`. See [Linux](#linux) for supported hardware and autostart.
 
@@ -97,7 +106,9 @@ Everything is stored in `server/appsettings.json` → `Alerts` (changes apply li
 
 ## Endpoints
 
-- `GET /api/temps` - `{timestamp, cpu:{name,temp}, gpu:{name,hotspot,core}, thresholds, alerts, assetVersion}`
+- `GET /api/temps` - `{timestamp, cpu:{name,temp}, gpu:{name,hotspot,core}, ram:{used,total,swap,paging,committed,cached}, vram:{used,total,shared}, stats, thresholds, alerts, assetVersion}`. Memory is in GB, `paging` in MB/s; `swap`, `paging` and `cached` are Linux only, `committed` Windows only. `stats` has the min, average and max of each since the server started or the last reset
+- `GET /api/processes` - RAM used by each app. Answers only on the PC itself, unless `ShowProcessesOnNetwork` is `true` in `appsettings.json` (the page has no password, so this shows your running apps to everyone on the network)
+- `POST /api/stats/reset` - start those over (the page's Reset button), for every device
 - `GET /api/stream` - Server-Sent Events, same JSON every second
 - `GET /api/sensors` - debug list of all sensors
 - `GET /api/alerts` - active alerts and the last 30 sent

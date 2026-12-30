@@ -28,7 +28,7 @@ static partial class SettingsApi
 
     /// <summary>Loopback connection, addressed as localhost (blocks DNS rebinding), and for changes sent by
     /// our own page (blocks other websites open in this PC's browser).</summary>
-    static bool IsThisPc(HttpContext c)
+    public static bool IsThisPc(HttpContext c)
     {
         if (c.Connection.RemoteIpAddress is not { } ip || !IPAddress.IsLoopback(ip)) return false;
         if (c.Request.Host.Host is not ("localhost" or "127.0.0.1")) return false;

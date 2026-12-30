@@ -21,11 +21,14 @@ sealed class SensorService : BackgroundService
     private readonly Dictionary<string, string?> _gpuNames = [];
     private List<Chip> _chips = [];
     private DateTime _scanned = DateTime.MinValue;
+    private (double Pages, long Time)? _paging;
     private TempSnapshot _snap = new(DateTime.UtcNow, new(null, null), new(null, null, null));
 
     /// <summary>The CPU's own temperature limit, when it reports one (Intel).</summary>
     public double? CpuMax { get; private set; }
     public TempSnapshot Snapshot { get { lock (_lock) return _snap; } }
+    /// <summary>Min, average and max since the server started.</summary>
+    public RunStats Stats { get; } = new();
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -73,7 +76,9 @@ sealed class SensorService : BackgroundService
 
             if (cpu is null || gpu is null || cpuTemp is null || (hot ?? core) is null)
                 _scanned = DateTime.UtcNow - TimeSpan.FromSeconds(25); // something is missing: rescan soon
-            _snap = new(DateTime.UtcNow, new(_cpuName, cpuTemp), new(gpu is null ? null : GpuName(gpu), hot, core, gpu?.HasHotspot ?? false));
+            _snap = new(DateTime.UtcNow, new(_cpuName, cpuTemp), new(gpu is null ? null : GpuName(gpu), hot, core, gpu?.HasHotspot ?? false),
+                        ReadRam(), gpu is null ? null : ReadVram(gpu));
+            Stats.Add(_snap);
         }
     }
 
@@ -106,6 +111,60 @@ sealed class SensorService : BackgroundService
     {
         try { return File.ReadAllText(path).Trim(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Used = everything programs can't get back, so the disk cache doesn't count.</summary>
+    MemInfo? ReadRam()
+    {
+        var m = ReadTable("/proc/meminfo");
+        double? Bytes(string key) => m.TryGetValue(key, out var kb) ? kb * 1024 : null;
+        if (Bytes("MemTotal:") is not { } total || Bytes("MemAvailable:") is not { } available) return null;
+        var swapTotal = Bytes("SwapTotal:") ?? 0;
+        // Shmem is counted in Cached, but can't be dropped.
+        var cached = (Bytes("Cached:") ?? 0) + (Bytes("Buffers:") ?? 0) + (Bytes("SReclaimable:") ?? 0) - (Bytes("Shmem:") ?? 0);
+        return MemInfo.FromBytes(total - available, total) with
+        {
+            Swap = swapTotal > 0 ? MemInfo.FromBytes(swapTotal - (Bytes("SwapFree:") ?? swapTotal), swapTotal) : null,
+            Cached = MemInfo.Gb(Math.Max(0, cached)),
+            Paging = swapTotal > 0 ? PagingRate() : null
+        };
+    }
+
+    /// <summary>MB/s to and from swap since the previous reading.</summary>
+    double? PagingRate()
+    {
+        var v = ReadTable("/proc/vmstat");
+        if (!v.TryGetValue("pswpin", out var pagesIn) || !v.TryGetValue("pswpout", out var pagesOut)) return null;
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var last = _paging;
+        _paging = (pagesIn + pagesOut, now);
+        if (last is not { } l) return null;
+        var seconds = System.Diagnostics.Stopwatch.GetElapsedTime(l.Time, now).TotalSeconds;
+        return seconds <= 0 ? null : Math.Round(Math.Max(0, _paging.Value.Pages - l.Pages) * Environment.SystemPageSize / 1048576 / seconds, 1);
+    }
+
+    /// <summary>Reads "name value" lines, as in /proc/meminfo and /proc/vmstat.</summary>
+    static Dictionary<string, double> ReadTable(string path)
+    {
+        var table = new Dictionary<string, double>();
+        foreach (var line in (ReadText(path) ?? "").Split('\n'))
+        {
+            var p = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length >= 2 && double.TryParse(p[1], CultureInfo.InvariantCulture, out var v)) table[p[0]] = v;
+        }
+        return table;
+    }
+
+    /// <summary>Only amdgpu publishes these files. GTT is the system RAM the GPU can borrow.</summary>
+    static MemInfo? ReadVram(Chip gpu)
+    {
+        MemInfo? Read(string kind)
+        {
+            double? Bytes(string what) => double.TryParse(ReadText(Path.Combine(gpu.Dir, $"device/mem_info_{kind}_{what}")),
+                CultureInfo.InvariantCulture, out var v) ? v : null;
+            return Bytes("used") is { } used ? MemInfo.FromBytes(used, Bytes("total")) : null;
+        }
+        return Read("vram") is { } vram ? vram with { Shared = Read("gtt") } : null;
     }
 
     /// <summary>hwmon temperatures are in thousandths of a degree.</summary>

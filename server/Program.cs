@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 // Portable = started on its own (zip release): everything lives next to the exe.
 // Otherwise the project folder is used (dotnet run, or --contentRoot from the autostart task).
@@ -46,7 +47,8 @@ watcher.Renamed += (_, _) => Interlocked.Increment(ref assetRev);
 
 object Payload(TempSnapshot s) => new
 {
-    s.Timestamp, s.Cpu, s.Gpu,
+    s.Timestamp, s.Cpu, s.Gpu, s.Ram, s.Vram,
+    Stats = app.Services.GetRequiredService<SensorService>().Stats.ToJson(),
     Thresholds = new
     {
         Cpu = app.Configuration.GetValue("Thresholds:Cpu", 85.0),
@@ -70,6 +72,19 @@ app.MapGet("/api/alerts", (AlertService a) => Results.Json(new
     recent = a.Recent.Select(x => new { x.Time, x.SensorId, kind = x.Kind.ToString(), x.Title, x.Body })
 }, json));
 app.MapPost("/api/alerts/test", async (AlertService a, CancellationToken ct) => Results.Json(await a.SendTest(ct), json));
+
+// Works from any device on the network, like the page itself, but not from other websites.
+app.MapPost("/api/stats/reset", (HttpContext c, SensorService s) =>
+{
+    if (c.Request.Headers.Origin != $"{c.Request.Scheme}://{c.Request.Host}") return Results.StatusCode(403);
+    s.Stats.Reset(s.Snapshot);
+    return Results.Json(Payload(s.Snapshot), json);
+});
+
+// App names say what the user is doing, so other devices see them only when that is switched on.
+app.MapGet("/api/processes", (HttpContext c, SensorService s) =>
+    app.Configuration.GetValue("ShowProcessesOnNetwork", false) || SettingsApi.IsThisPc(c)
+        ? Results.Json(Processes.Report(s.Snapshot.Ram?.Used), json) : Results.StatusCode(403));
 
 app.MapGet("/api/temps", (SensorService s) => Results.Json(Payload(s.Snapshot), json));
 app.MapGet("/api/sensors", (SensorService s) => Results.Json(s.ListSensors(), json));
@@ -99,4 +114,20 @@ catch (IOException e) when (portable) { Setup.ShowStartError(e); Environment.Exi
 
 record CpuInfo(string? Name, double? Temp);
 record GpuInfo(string? Name, double? Hotspot, double? Core, bool HasHotspot = false);
-record TempSnapshot(DateTime Timestamp, CpuInfo Cpu, GpuInfo Gpu);
+/// <summary>Memory in GB (1024-based, as Windows and most tools show it).</summary>
+record MemInfo(double Used, double? Total)
+{
+    public static MemInfo FromBytes(double used, double? total) => new(Gb(used), total is > 0 ? Gb(total.Value) : null);
+    /// <summary>Linux: swap space.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public MemInfo? Swap { get; init; }
+    /// <summary>Windows: memory promised to programs, and the limit (RAM + page file).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public MemInfo? Committed { get; init; }
+    /// <summary>RAM holding file data that the system can take back at any time.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Cached { get; init; }
+    /// <summary>MB per second moving to and from swap.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Paging { get; init; }
+    /// <summary>Video memory only: system RAM borrowed by the GPU.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public MemInfo? Shared { get; init; }
+    public static double Gb(double bytes) => Math.Round(bytes / (1L << 30), 2);
+}
+record TempSnapshot(DateTime Timestamp, CpuInfo Cpu, GpuInfo Gpu, MemInfo? Ram = null, MemInfo? Vram = null);

@@ -9,6 +9,8 @@ sealed class SensorService : BackgroundService
     /// <summary>The CPU's own temperature limit, when it reports one (Intel: reading + distance to limit).</summary>
     public double? CpuMax { get; private set; }
     public TempSnapshot Snapshot { get { lock (_lock) return _snap; } }
+    /// <summary>Min, average and max since the server started.</summary>
+    public RunStats Stats { get; } = new();
 
     static double? R(float? v) => v is float f && !float.IsNaN(f) ? Math.Round(f, 1) : null;
 
@@ -81,7 +83,9 @@ sealed class SensorService : BackgroundService
                         ?? temps.FirstOrDefault();
                 hot = R(hs?.Value); core = R(c?.Value);
             }
-            _snap = new(DateTime.UtcNow, new(cpu?.Name, cpuTemp), new(gpu?.Name, hot, core, hasHotspot));
+            _snap = new(DateTime.UtcNow, new(cpu?.Name, cpuTemp), new(gpu?.Name, hot, core, hasHotspot),
+                        WindowsMemory.Ram(), WindowsMemory.Vram(gpu));
+            Stats.Add(_snap);
         }
     }
 

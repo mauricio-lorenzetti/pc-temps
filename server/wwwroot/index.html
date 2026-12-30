@@ -56,6 +56,8 @@ h1{grid-area:t;font-size:22px;margin:0;font-weight:600}
 .card.over .limit{color:var(--crit)}
 .sub{font-size:14px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .extra{font-size:16px;color:var(--muted);font-variant-numeric:tabular-nums}
+/* keeps both cards lined up; not needed when they are stacked */
+@media (max-width:759px){.spacer{display:none}}
 .t{transition:color .6s ease}
 [hidden]{display:none!important}
 
@@ -96,7 +98,7 @@ canvas{width:100%;height:90px;display:block;margin-top:8px}
 @media (max-width:759px){
   #view-gauge{gap:12px}
   .gcard{padding:12px 12px 14px;gap:4px}
-  .gwrap{max-width:clamp(180px,calc(((100dvh - 230px) / 2 - 100px) * 1.1),340px)}
+  .gwrap{max-width:clamp(180px,calc(((100dvh - 230px) / 2 - 200px) * 1.1),340px)}
 }
 .gwrap svg{width:100%;height:auto;display:block;overflow:visible}
 .gval{position:absolute;left:0;right:0;top:42%;transform:translateY(-50%);font-size:clamp(22px,21cqw,72px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
@@ -110,6 +112,38 @@ canvas{width:100%;height:90px;display:block;margin-top:8px}
 .gmm .v{font-size:clamp(11px,6.2cqw,20px);font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 .gcard .sub{font-size:clamp(10px,4cqw,14px);margin-top:4px}
 .gcard .limit{margin-top:2px;font-size:clamp(10px,3.8cqw,12px)}
+
+/* ---------- Memory (inside each card) ---------- */
+.mem{width:100%;padding-top:14px;display:flex;flex-direction:column;gap:7px;text-align:left}
+.mem .now{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mem .now small{font-size:13px;font-weight:400;color:var(--muted)}
+/* one bar = one total: used + cached + free. Swap and shared have their own totals, so their own bars */
+.mem{--used:#338ced;--cached:#00a888;--over:#e76624;--free:#2a3442}
+.bar{position:relative;display:flex;gap:2px;height:10px}
+.bar.thin{height:5px}
+.bar i{height:100%;flex:0 1 auto;min-width:0;transition:width .4s}
+.bar i:first-of-type{border-top-left-radius:999px;border-bottom-left-radius:999px}
+.bar i:last-of-type{border-top-right-radius:999px;border-bottom-right-radius:999px;flex:1 1 0}
+.bar .peak{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:#fff;box-shadow:0 0 0 1px var(--card)}
+.c-used{background:var(--used)}.c-cached{background:var(--cached)}.c-over{background:var(--over)}.c-free{background:var(--free)}
+.legend,.memstats,.subrow{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.legend b,.memstats b,.subrow b{color:var(--text);font-weight:600}
+.legend span::before,.subrow .key::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:var(--k)}
+.subrow{justify-content:space-between;margin-top:3px}
+.full{color:#fca5a5;font-weight:600}
+.procs{font-size:13px;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+.procs summary{cursor:pointer;color:var(--muted);padding:6px 0;font-size:13px}
+.procs summary:hover{color:var(--text)}
+.procs summary:focus-visible{outline:2px solid var(--ok);outline-offset:2px;border-radius:4px}
+.proc{display:grid;grid-template-columns:minmax(0,1fr) 34% 64px;align-items:center;gap:10px;padding:3px 0;font-variant-numeric:tabular-nums}
+.proc .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proc .n small{color:var(--muted)}
+.proc .v{text-align:right;white-space:nowrap}
+.proc .pb{height:6px}
+.proc .pb i{display:block;height:100%;min-width:2px;border-radius:0 3px 3px 0;background:var(--used)}
+.proc.misc{color:var(--muted)}
+.proc.misc .pb i{background:#5d6a7b}
+.procs p{margin:4px 0;color:var(--muted)}
 
 .alertbar{border-radius:14px;padding:12px 16px;font-size:15px;font-weight:600;display:flex;flex-direction:column;gap:4px;
   background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.6);color:#fecaca}
@@ -156,7 +190,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
 <main class="grid" id="view-classic"></main>
 <main class="grid" id="view-gauge" hidden></main>
 
-<div class="foot"><span>Min / max since <span id="since">—</span></span><button class="btn" id="reset" type="button">Reset</button></div>
+<div class="foot"><span>Min, average and max since <span id="since">—</span></span><button class="btn" id="reset" type="button" title="Starts over on every device">Reset</button></div>
 
 <dialog id="settings">
   <form method="dialog">
@@ -188,11 +222,11 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
   var MAX = 120, SCALE_LO = 20, SCALE_HI = 100;
   var $ = function (id) { return document.getElementById(id); };
   var dot = $('dot'), statusText = $('statusText'), ago = $('ago');
-  var lastData = 0, streamOk = false, es = null, pollTimer = null, since = new Date(), firstAsset = null;
+  var lastData = 0, streamOk = false, es = null, pollTimer = null, since = null, skew = 0, firstAsset = null;
 
   var DEFS = [
-    { id: 'cpu', label: 'CPU' },
-    { id: 'gpu', label: 'GPU Hotspot', extra: true }
+    { id: 'cpu', label: 'CPU', mem: 'RAM' },
+    { id: 'gpu', label: 'GPU Hotspot', mem: 'VRAM', extra: true }
   ];
 
   // ---------- thresholds ----------
@@ -218,13 +252,20 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     return 'linear-gradient(90deg,#34d399 0 ' + z[0] + '%,#fbbf24 ' + z[0] + '% ' + z[1] + '%,#fb923c ' + z[1] + '% ' + z[2] + '%,#f87171 ' + z[2] + '%)';
   }
   function hhmm(d) { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+  // Server times, moved to this device's clock in case the two disagree.
+  function serverTime(x) { var t = Date.parse(x); return isFinite(t) ? t + skew : 0; }
+  function sinceText(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts);
+    return d.toDateString() === new Date().toDateString() ? hhmm(d) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ', ' + hhmm(d);
+  }
   function agoText(ts) {
     if (!ts) return '';
     var s = Math.round((Date.now() - ts) / 1000);
     if (s < 5) return 'just now';
     if (s < 60) return s + 's ago';
     if (s < 3600) return Math.floor(s / 60) + 'm ago';
-    return hhmm(new Date(ts));
+    return sinceText(ts);
   }
 
   // ---------- gauge geometry: 240° arc, centre (110,110), r=88 ----------
@@ -248,6 +289,15 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
   var TICKS = ticks();
 
   // ---------- build DOM ----------
+  function memHTML(id, label) {
+    return '<div class="mem" id="' + id + '" hidden>' +
+      '<div class="labelrow"><div class="label">' + label + '</div><div class="now" id="' + id + 'Now"></div></div>' +
+      '<div id="' + id + 'Bars"></div>' +
+      '<div class="memstats" title="Memory in use since the last start or reset"><span>Min <b id="' + id + 'Min">—</b></span><span>Avg <b id="' + id + 'Avg">—</b></span><span>Max <b id="' + id + 'Max">—</b></span></div>' +
+      '<div id="' + id + 'More"></div>' +
+      (label === 'RAM' ? '<details class="procs"><summary>RAM by app</summary><div class="plist"></div></details>' : '') +
+    '</div>';
+  }
   var classicHTML = '', gaugeHTML = '';
   DEFS.forEach(function (d) {
     var id = d.id;
@@ -256,7 +306,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
         '<div class="labelrow"><div class="label">' + d.label + '</div><div class="limit" id="' + id + 'Limit"></div></div>' +
         '<div class="big t" id="' + id + 'Big">—</div>' +
         '<div class="sub" id="' + id + 'Name">—</div>' +
-        (d.extra ? '<div class="extra" id="' + id + 'Core">Core: —</div>' : '') +
+        (d.extra ? '<div class="extra" id="' + id + 'Core">Core: —</div>' : '<div class="extra spacer" aria-hidden="true">&nbsp;</div>') +
         '<canvas id="' + id + 'Spark"></canvas>' +
         '<div class="range" id="' + id + 'Range"><div class="span" id="' + id + 'Span"></div><div class="thr" id="' + id + 'Thr"></div><div class="now" id="' + id + 'Now" hidden></div></div>' +
         '<div class="scale">' + [SCALE_LO, 60, 80, SCALE_HI].map(function (t) { return '<span style="left:' + pct(t) + '%">' + t + '°</span>'; }).join('') + '</div>' +
@@ -264,7 +314,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
           '<div class="stat"><span class="k"><i>▼</i>Min</span><span class="v t" id="' + id + 'Min">—</span><span class="w" id="' + id + 'MinAt"></span></div>' +
           '<div class="stat"><span class="k"><i>≈</i>Avg</span><span class="v t" id="' + id + 'Avg">—</span><span class="w">session</span></div>' +
           '<div class="stat"><span class="k"><i>▲</i>Max</span><span class="v t" id="' + id + 'Max">—</span><span class="w" id="' + id + 'MaxAt"></span></div>' +
-        '</div>' +
+        '</div>' + memHTML(id + 'Mem', d.mem) +
       '</section>';
 
     var zp = '';
@@ -293,7 +343,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
           '<div><span class="k">Max</span><span class="v t" id="' + id + 'GMaxV">—</span></div>' +
         '</div>' +
         '<div class="sub" id="' + id + 'GName">—</div>' +
-        '<div class="limit" id="' + id + 'GLimit"></div>' +
+        '<div class="limit" id="' + id + 'GLimit"></div>' + memHTML(id + 'GMem', d.mem) +
       '</section>';
   });
   $('view-classic').innerHTML = classicHTML;
@@ -301,7 +351,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
 
   // ---------- state (kept across auto-reloads via sessionStorage) ----------
   function makeCard(id) {
-    return { id: id, hist: [], lo: null, hi: null, loAt: 0, hiAt: 0, sum: 0, n: 0, value: null, extra: null, name: null };
+    return { id: id, hist: [], lo: null, hi: null, loAt: 0, hiAt: 0, avg: null, value: null, extra: null, name: null };
   }
   var cards = { cpu: makeCard('cpu'), gpu: makeCard('gpu') };
   try {
@@ -309,21 +359,21 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     sessionStorage.removeItem('temps.state');
     if (saved && Date.now() - saved.t < 60000) {
       for (var sk in cards) if (saved.cards[sk]) cards[sk] = saved.cards[sk];
-      since = new Date(saved.since);
     }
   } catch (e) {}
 
   function push(c, v) {
     c.value = v;
     if (v === null) return;
-    var now = Date.now();
     c.hist.push(v);
     if (c.hist.length > MAX) c.hist.shift();
-    if (c.lo === null || v < c.lo) { c.lo = v; c.loAt = now; }
-    if (c.hi === null || v > c.hi) { c.hi = v; c.hiAt = now; }
-    c.sum += v; c.n++;
   }
-  function avg(c) { return c.n ? c.sum / c.n : null; }
+  // Min, average and max come from the server, so every device shows the same ones.
+  function setStats(c, s) {
+    s = s || {};
+    c.lo = num(s.min); c.hi = num(s.max); c.avg = num(s.avg);
+    c.loAt = serverTime(s.minAt); c.hiAt = serverTime(s.maxAt);
+  }
 
   function setTemp(el, v, limit) {
     if (!el) return;
@@ -346,7 +396,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     if ($(id + 'Core')) $(id + 'Core').textContent = 'Core: ' + fmt(c.extra);
     setSmall($(id + 'Min'), c.lo, L);
     setSmall($(id + 'Max'), c.hi, L);
-    setSmall($(id + 'Avg'), avg(c), L);
+    setSmall($(id + 'Avg'), c.avg, L);
     $(id + 'MinAt').textContent = agoText(c.loAt);
     $(id + 'MaxAt').textContent = agoText(c.hiAt);
     $(id + 'Range').style.setProperty('--grad', gradient(L));
@@ -424,9 +474,98 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     placeDot($(id + 'GMax'), c.hi);
     setSmall($(id + 'GMinV'), c.lo, L);
     setSmall($(id + 'GMaxV'), c.hi, L);
-    setSmall($(id + 'GAvg'), avg(c), L);
+    setSmall($(id + 'GAvg'), c.avg, L);
     setSmall($(id + 'GCore'), c.extra, L);
   }
+
+  // ---------- memory: RAM in the CPU card, VRAM in the GPU card, in both views ----------
+  function gb(x) { return x === null ? '—' : x.toFixed(1) + ' GB'; }
+  function usedOf(m) { return num(m.total) ? m.used.toFixed(1) + ' / ' + gb(m.total) : gb(num(m.used)); }
+  // parts: [name, css class, GB, explanation]; whatever is left of the total is free
+  function barHTML(parts, total, thin, peak) {
+    var html = '', left = total;
+    parts.forEach(function (p) {
+      if (p[2] <= 0) return;
+      left -= p[2];
+      html += '<i class="' + p[1] + '" style="width:' + Math.min(100, p[2] / total * 100).toFixed(2) + '%" title="' + p[0] + ': ' + gb(p[2]) + ' (' + Math.round(p[2] / total * 100) + '%). ' + p[3] + '"></i>';
+    });
+    if (left > 0.005) html += '<i class="c-free" title="Free: ' + gb(left) + '"></i>';
+    if (peak) html += '<span class="peak" style="left:' + Math.min(100, peak / total * 100).toFixed(2) + '%" title="Highest use: ' + gb(peak) + '"></span>';
+    var said = parts.map(function (p) { return p[0] + ' ' + gb(p[2]); }).join(', ') + ' of ' + gb(total);
+    return '<div class="bar' + (thin ? ' thin' : '') + '" role="img" aria-label="' + said + '">' + html + '</div>';
+  }
+  function legendHTML(parts, total) {
+    var left = total, html = '';
+    parts.forEach(function (p) { left -= p[2]; html += '<span style="--k:var(--' + p[1].slice(2) + ')" title="' + p[3] + '">' + p[0] + ' <b>' + gb(p[2]) + '</b></span>'; });
+    return '<div class="legend">' + html + '<span style="--k:var(--free)">Free <b>' + gb(Math.max(0, left)) + '</b></span></div>';
+  }
+  function subBar(name, m, tip, extra) {
+    return '<div class="subrow"><span class="key" style="--k:var(--over)" title="' + tip + '">' + name + ' <b>' + usedOf(m) + '</b></span>' + (extra || '') + '</div>' +
+      (num(m.total) ? barHTML([[name, 'c-over', m.used, tip]], m.total, true) : '');
+  }
+  function setHTML(el, html) { if (el._html !== html) { el._html = html; el.innerHTML = html; } }
+  function renderMem(card, m, s) {
+    s = s || {};
+    ['Mem', 'GMem'].forEach(function (suffix) {
+      var id = card + suffix, used = m ? num(m.used) : null, total = m ? num(m.total) : null;
+      $(id).hidden = used === null;
+      if (used === null) return;
+      var p = total ? used / total * 100 : 0, hi = num(s.max);
+      setHTML($(id + 'Now'), used.toFixed(1) + (total ? ' <small>/ ' + gb(total) + ' · ' + Math.round(p) + '%' + (p >= 90 ? ' <span class="full">⚠ almost full</span>' : '') + '</small>' : ' <small>GB</small>'));
+      var parts = [['Used', 'c-used', used, 'In use by programs and the system']];
+      if (num(m.cached) !== null && total) parts.push(['Cached', 'c-cached', Math.min(m.cached, Math.max(0, total - used)), 'Recent files kept in RAM. Freed when programs need the space']);
+      setHTML($(id + 'Bars'), total ? barHTML(parts, total, false, hi) + legendHTML(parts, total).replace('class="legend"', 'class="legend" style="margin-top:7px"') : '');
+      $(id + 'Min').textContent = gb(num(s.min)); $(id + 'Max').textContent = gb(hi); $(id + 'Avg').textContent = gb(num(s.avg));
+      var more = '';
+      if (m.swap) more += subBar('Swap', m.swap, 'Memory moved out of RAM to swap space',
+        num(m.paging) === null ? '' : '<span title="Data moving between RAM and swap right now. High values cause stutter">Paging <b>' + m.paging.toFixed(1) + ' MB/s</b></span>');
+      if (m.committed) more += subBar('Committed', m.committed, 'Memory promised to programs, out of RAM plus page file');
+      if (m.shared) more += subBar('Shared', m.shared, 'System RAM borrowed by the GPU. Grows when VRAM runs out');
+      setHTML($(id + 'More'), more);
+    });
+  }
+
+  // ---------- RAM by app: asked for only while the list is open ----------
+  var procBoxes = document.querySelectorAll('.procs'), procsOpen = false, procTimer = null;
+  function mb(x) { return x >= 1 ? x.toFixed(1) + ' GB' : Math.round(x * 1024) + ' MB'; }
+  function procRow(name, count, used, max, misc, tip) {
+    var row = document.createElement('div');
+    row.className = 'proc' + (misc ? ' misc' : '');
+    row.innerHTML = '<span class="n"></span><span class="pb"><i style="width:' + (max ? Math.min(100, used / max * 100).toFixed(1) : 0) + '%"></i></span><span class="v">' + mb(used) + '</span>';
+    var n = row.firstChild;
+    n.textContent = name; // text, never HTML: any program can choose its name
+    if (count > 1) { var c = document.createElement('small'); c.textContent = ' ×' + count; n.appendChild(c); }
+    row.title = tip || name + ': ' + mb(used) + (count > 1 ? ' in ' + count + ' processes' : '');
+    return row;
+  }
+  function showProcs(fill) {
+    document.querySelectorAll('.plist').forEach(function (el) { el.textContent = ''; fill(el); });
+  }
+  function note(text) { showProcs(function (el) { var p = document.createElement('p'); p.textContent = text; el.appendChild(p); }); }
+  function loadProcs() {
+    if (!procsOpen || document.hidden) return;
+    fetch('/api/processes', { cache: 'no-store' }).then(function (r) {
+      if (r.status === 403) { note('For privacy, app names are shown only on the PC itself. To see them here, set ShowProcessesOnNetwork to true in appsettings.json.'); return; }
+      if (!r.ok) throw 0;
+      return r.json().then(function (d) {
+        var sys = num(d.system), max = Math.max.apply(null, d.apps.map(function (a) { return a.used; }).concat(d.others.used, sys || 0));
+        showProcs(function (el) {
+          d.apps.forEach(function (a) { el.appendChild(procRow(a.name, a.count, a.used, max)); });
+          if (d.others.count) el.appendChild(procRow('Other apps', d.others.count, d.others.used, max, true));
+          if (sys !== null) el.appendChild(procRow('System', 0, sys, max, true, 'Kernel, drivers, loaded program files and temporary files: in use, but not by one app'));
+        });
+      });
+    }).catch(function () { note("Couldn't load the list."); });
+  }
+  procBoxes.forEach(function (box) {
+    box.addEventListener('toggle', function () {
+      if (box.open === procsOpen) return;
+      procsOpen = box.open;
+      procBoxes.forEach(function (b) { b.open = procsOpen; }); // same state in both views
+      clearInterval(procTimer);
+      if (procsOpen) { loadProcs(); procTimer = setInterval(loadProcs, 3000); }
+    });
+  });
 
   // ---------- view toggle ----------
   var view = 'classic';
@@ -443,7 +582,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
   for (var i = 0; i < buttons.length; i++) buttons[i].addEventListener('click', function () { setView(this.dataset.view); });
 
   function renderAll() {
-    $('since').textContent = hhmm(since);
+    $('since').textContent = sinceText(since);
     for (var k in cards) { if (view === 'classic') renderClassic(cards[k]); else renderGauge(cards[k]); }
   }
   window.addEventListener('resize', renderAll);
@@ -452,14 +591,15 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     ro.observe($('cpuSpark')); ro.observe($('gpuSpark'));
   }
 
+  // The server keeps these numbers, so this starts them over on every device.
   $('reset').addEventListener('click', function () {
-    for (var k in cards) {
-      var c = cards[k];
-      c.lo = c.hi = c.value; c.loAt = c.hiAt = c.value === null ? 0 : Date.now();
-      c.sum = c.value === null ? 0 : c.value; c.n = c.value === null ? 0 : 1;
-    }
-    since = new Date();
-    renderAll();
+    var b = this;
+    b.disabled = true;
+    fetch('/api/stats/reset', { method: 'POST' })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) { update(d); b.textContent = 'Reset'; })
+      .catch(function () { b.textContent = 'Reset failed, try again'; })
+      .then(function () { b.disabled = false; });
   });
 
   // ---------- settings dialog ----------
@@ -524,7 +664,7 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     if (!v) return;
     if (firstAsset === null) { firstAsset = v; return; }
     if (v === firstAsset) return;
-    try { sessionStorage.setItem('temps.state', JSON.stringify({ t: Date.now(), since: since.getTime(), cards: cards })); } catch (e) {}
+    try { sessionStorage.setItem('temps.state', JSON.stringify({ t: Date.now(), cards: cards })); } catch (e) {}
     location.reload();
   }
 
@@ -545,6 +685,13 @@ dialog p{margin:0 0 16px;font-size:13px;color:var(--muted)}
     cards.gpu.extra = num(gpu.core);
     push(cards.cpu, num(cpu.temp));
     push(cards.gpu, num(gpu.hotspot));
+    var st = d.stats || {}, sent = Date.parse(d.timestamp);
+    skew = isFinite(sent) && Math.abs(lastData - sent) > 5000 ? lastData - sent : 0;
+    since = serverTime(st.since);
+    setStats(cards.cpu, st.cpu);
+    setStats(cards.gpu, st.gpu);
+    renderMem('cpu', d.ram, st.ram);
+    renderMem('gpu', d.vram, st.vram);
     renderAll();
   }
 
